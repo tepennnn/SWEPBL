@@ -83,6 +83,7 @@ label input, label select { font-weight: 400; font-size: 1rem; }
 .when span, .money span { color: var(--soft); }
 .when .number { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.money select { margin-top: 4px; color: var(--ink); }
 .past .tag { opacity: 0.45; }
 
 .tabs { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
@@ -97,6 +98,10 @@ dialog .stay fieldset { grid-template-columns: 1fr 1fr 90px; }
 dialog .stay fieldset button { grid-column: 1 / -1; }
 dialog .quote { flex-wrap: wrap; }
 dialog .quote button { margin-left: auto; }
+.methods { margin-top: 16px; }
+.methods legend { padding: 0; font-weight: 600; }
+.methods label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1rem; font-weight: 400; }
+.methods input { width: 20px; min-height: 20px; accent-color: var(--ink); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 
 @media (max-width: 800px) {

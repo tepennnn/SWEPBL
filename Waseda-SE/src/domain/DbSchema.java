@@ -7,6 +7,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import domain.payment.PaymentMethod;
 import domain.room.RoomType;
 import domain.user.UserManager;
 
@@ -63,6 +64,11 @@ public class DbSchema {
 			}
 			if (!tableExists(connection, "STAFF")) {
 				createUserTable(connection, "STAFF");
+			}
+			// Databases from before payment methods: keep the bills and add the column
+			if (!columnExists(connection, "PAYMENT", "METHOD")) {
+				execute(connection, "ALTER TABLE PAYMENT ADD COLUMN METHOD VARCHAR(20) DEFAULT '"
+						+ PaymentMethod.DEFAULT.getCode() + "' NOT NULL");
 			}
 			if (isEmpty(connection, "CUSTOMER")) {
 				seed(connection, "CUSTOMER", DEMO_CUSTOMER, DEMO_CUSTOMER_PASSWORD, "Guest Customer");

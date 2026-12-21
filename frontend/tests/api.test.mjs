@@ -47,7 +47,7 @@ const CUSTOMER_ROUTES = [
 ]
 const STAFF_ROUTES = [
   ['GET', 'desk/arrivals'], ['GET', 'desk/guests'], ['POST', 'desk/checkin'], ['POST', 'desk/deny'],
-  ['POST', 'desk/payment'], ['POST', 'desk/checkout'],
+  ['POST', 'desk/payment'], ['POST', 'desk/checkout'], ['POST', 'desk/payment-method'],
 ]
 
 test('A01 without logging in, every customer and staff request is refused', async () => {
@@ -71,7 +71,7 @@ test('A04 a customer cannot cancel, change or check out somebody else\'s booking
   const stay = { checkIn: day(10), checkOut: day(12), guests: 1 }
   const { number } = (await alice('POST', 'reservations/book', stay)).body
   for (const action of ['cancel', 'change', 'checkout']) {
-    const { status, body } = await bob('POST', `reservations/${action}`, { ...stay, number })
+    const { status, body } = await bob('POST', `reservations/${action}`, { ...stay, number, method: 'mobile' })
     assert.equal(status, 400)
     assert.equal(body.error, 'Reservation belongs to another customer')
   }
@@ -133,6 +133,16 @@ test('A10 names in Japanese and with special characters are kept', async () => {
   const name = '山田 "Taro" <b>'
   const request = await customer(name)
   assert.equal((await request('GET', 'session')).body.name, name)
+})
+
+test('A12 a payment method that does not exist is refused', async () => {
+  const [request, desk] = [await customer(), await staff()]
+  const { number } = (await request('POST', 'reservations/book', { checkIn: day(300), checkOut: day(301), guests: 1 })).body
+  await desk('POST', 'desk/checkin', { number })
+  assert.equal((await desk('POST', 'desk/payment-method', { number, method: 'gold' })).status, 400)
+  assert.equal((await request('POST', 'reservations/checkout', { number, method: 'gold' })).status, 400)
+  const [bill] = (await request('GET', 'reservations')).body
+  assert.deepEqual([bill.method, bill.paid, bill.status], ['cash', false, 'Checked in'])
 })
 
 test('A11 files outside the web folder cannot be downloaded', async () => {

@@ -10,6 +10,7 @@ import app.ManagerFactory;
 import domain.payment.Payment;
 import domain.payment.PaymentException;
 import domain.payment.PaymentManager;
+import domain.payment.PaymentMethod;
 import domain.reservation.Reservation;
 import domain.reservation.ReservationException;
 import domain.reservation.ReservationManager;
@@ -61,8 +62,11 @@ public class CheckOutRoomControl {
 
 	/**
 	 * The customer pays (payment always succeeds) and checks out of their own reservation.
+	 *
+	 * @param method ignored if staff has confirmed the payment already
 	 */
-	public void customerCheckOut(String reservationNumber, String customerId) throws AppException {
+	public void customerCheckOut(String reservationNumber, String customerId, PaymentMethod method)
+			throws AppException {
 		try {
 			ReservationManager reservationManager = getReservationManager();
 			Reservation reservation = reservationManager.getCustomerReservation(
@@ -73,7 +77,7 @@ public class CheckOutRoomControl {
 			PaymentManager paymentManager = getPaymentManager();
 			Payment payment = paymentManager.getPayment(reservationNumber);
 			if (payment == null || !payment.isPaid()) {
-				paymentManager.confirmPayment(reservationNumber);
+				paymentManager.payOnline(reservationNumber, method);
 			}
 
 			reservationManager.changeStatus(reservation, ReservationStatus.CHECKED_OUT);
@@ -107,6 +111,19 @@ public class CheckOutRoomControl {
 		}
 		catch (PaymentException e) {
 			throw wrap("Failed to confirm payment", e, e.getDetailMessages());
+		}
+	}
+
+	/**
+	 * Staff records that the guest wants to pay another way.
+	 */
+	public void changePaymentMethod(String reservationNumber, PaymentMethod method)
+			throws AppException {
+		try {
+			getPaymentManager().changeMethod(reservationNumber, method);
+		}
+		catch (PaymentException e) {
+			throw wrap("Failed to change payment method", e, e.getDetailMessages());
 		}
 	}
 

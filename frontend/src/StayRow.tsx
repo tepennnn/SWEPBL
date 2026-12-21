@@ -3,7 +3,7 @@ import type { Reservation } from './api'
 import { count, day, yen } from './format'
 import { KeyTag } from './KeyTag'
 
-export function StayRow(props: { stay: Reservation; note: string; children?: ReactNode }) {
+export function StayRow(props: { stay: Reservation; note: ReactNode; children?: ReactNode }) {
   const { stay } = props
   return (
     <li>

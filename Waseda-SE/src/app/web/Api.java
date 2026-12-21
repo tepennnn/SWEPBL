@@ -14,6 +14,7 @@ import app.login.LoginControl;
 import app.reservation.Quote;
 import app.reservation.ReserveRoomControl;
 import domain.payment.Payment;
+import domain.payment.PaymentMethod;
 import domain.reservation.Reservation;
 import domain.reservation.ReservationStatus;
 import domain.room.Room;
@@ -74,6 +75,8 @@ class Api {
 			return null;
 		});
 
+		add("GET /api/payment-methods", null, (p, s) -> paymentMethods());
+
 		add("GET /api/reservations", User.ROLE_CUSTOMER, this::ownReservations);
 		add("GET /api/quote", User.ROLE_CUSTOMER, this::quote);
 		add("POST /api/reservations/book", User.ROLE_CUSTOMER, (p, s) -> describe(
@@ -87,19 +90,25 @@ class Api {
 			return null;
 		});
 		add("POST /api/reservations/checkout", User.ROLE_CUSTOMER, (p, s) -> {
-			checkOutRoomControl.customerCheckOut(required(p, "number"), s.user.getUsername());
+			checkOutRoomControl.customerCheckOut(required(p, "number"), s.user.getUsername(),
+					paymentMethod(p));
 			return null;
 		});
 
 		add("GET /api/desk/arrivals", User.ROLE_STAFF, (p, s) -> describeAll(
 				checkInRoomControl.getPendingReservations()));
-		add("GET /api/desk/guests", User.ROLE_STAFF, this::stayingGuests);
+		add("GET /api/desk/guests", User.ROLE_STAFF, (p, s) -> describeAll(
+				checkOutRoomControl.getCheckedInReservations()));
 		add("POST /api/desk/checkin", User.ROLE_STAFF, (p, s) -> {
 			checkInRoomControl.checkIn(required(p, "number"));
 			return null;
 		});
 		add("POST /api/desk/deny", User.ROLE_STAFF, (p, s) -> {
 			checkInRoomControl.denyCheckIn(required(p, "number"));
+			return null;
+		});
+		add("POST /api/desk/payment-method", User.ROLE_STAFF, (p, s) -> {
+			checkOutRoomControl.changePaymentMethod(required(p, "number"), paymentMethod(p));
 			return null;
 		});
 		add("POST /api/desk/payment", User.ROLE_STAFF, (p, s) -> {
@@ -170,15 +179,13 @@ class Api {
 						.getTotalPrice());
 	}
 
-	// ------------------------------------------------------------------- staff
+	// ---------------------------------------------------------------- payments
 
-	private Object stayingGuests(Map<String, String> params, Session session) throws AppException {
+	private static Object paymentMethods() {
 		List<Object> result = new ArrayList<Object>();
-		for (Reservation reservation : checkOutRoomControl.getCheckedInReservations()) {
-			Map<String, Object> guest = describe(reservation);
-			Payment payment = checkOutRoomControl.getPayment(reservation.getReservationNumber());
-			guest.put("paid", payment != null && payment.isPaid());
-			result.add(guest);
+		for (PaymentMethod method : PaymentMethod.values()) {
+			result.add(Json.object("code", method.getCode(), "label", method.getLabel(), "online",
+					method.isOnline()));
 		}
 		return result;
 	}
@@ -215,6 +222,14 @@ class Api {
 		}
 	}
 
+	private static PaymentMethod paymentMethod(Map<String, String> params) throws ApiException {
+		PaymentMethod method = PaymentMethod.fromCode(required(params, "method"));
+		if (method == null) {
+			throw new ApiException(400, "Choose a payment method");
+		}
+		return method;
+	}
+
 	// --------------------------------------------------------------- responses
 
 	private static Object describe(User user) {
@@ -233,6 +248,7 @@ class Api {
 	private Map<String, Object> describe(Reservation reservation) throws AppException {
 		ReservationStatus status = reservation.getStatus();
 		Room room = reserveRoomControl.getRoom(reservation);
+		Payment payment = checkOutRoomControl.getPayment(reservation.getReservationNumber());
 		return Json.object("number", reservation.getReservationNumber(), "customer", reservation
 				.getCustomerId(), "room", room.getRoomNumber(), "capacity", room.getCapacity(),
 				"checkIn", isoDate(reservation.getCheckInDate()), "checkOut", isoDate(reservation
@@ -240,7 +256,9 @@ class Api {
 						.getGuests(), "total", room.priceFor(reservation.nights()), "status", status
 						.getLabel(), "canEdit", status.isEditable(), "canCancel", status
 						.canMoveTo(ReservationStatus.CANCELLED), "canCheckOut", status
-						.canMoveTo(ReservationStatus.CHECKED_OUT));
+						.canMoveTo(ReservationStatus.CHECKED_OUT), "paid", payment != null
+						&& payment.isPaid(), "method", payment == null ? null : payment.getMethod()
+						.getCode());
 	}
 
 	private static String isoDate(Date date) {

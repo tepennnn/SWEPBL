@@ -60,6 +60,11 @@ In `Waseda-SE/test/hrs/BookingRulesTest.java`.
 | B30 | Check in, deny, change or cancel a checked-in stay | Refused |
 | B31 | Check out a booking before check-in | Refused |
 | B32 | Reopen a cancelled or finished booking | Refused |
+| **Payment methods** | | |
+| B40 | Staff change how a guest pays | A new bill is cash. It can be changed to credit card or mobile until it is paid, then no more |
+| B41 | A customer checks out alone and chooses cash | Refused: cash is only possible at the front desk |
+| B42 | A customer who paid at the desk checks out alone | Does not pay again, and the method stays as staff recorded it |
+| B43 | The app starts on a database from before payment methods | Bills are kept, and count as cash |
 | **Accounts** | | |
 | B33 | Create an account, then log in | Works |
 | B34 | Log in with a wrong password or unknown username | Refused, with the same message for both |
@@ -69,6 +74,7 @@ In `Waseda-SE/test/hrs/BookingRulesTest.java`.
 | **Text UI** | | |
 | B38 | Check out, and answer "n" to "Has the guest paid?" | The guest stays checked in |
 | B39 | Check out, and answer "y" | The payment is confirmed and the stay ends |
+| B44 | Check out, and answer "m" | The payment method can be changed, then check-out goes on |
 
 ## Web API
 
@@ -87,6 +93,7 @@ In `frontend/tests/api.test.mjs`.
 | A09 | Another website sends a request for a logged-in user | Refused |
 | A10 | A name in Japanese or with special characters | Kept exactly |
 | A11 | Ask the server for files outside the web folder | Refused |
+| A12 | Pay with a method that does not exist | Refused, and the bill stays as it was |
 
 ## Pages in the browser
 
@@ -99,9 +106,10 @@ In `frontend/tests/browser.test.mjs`. One walkthrough in Google Chrome, where ea
 | W03 | Change the booking to 3 guests | Moves to room 667 |
 | W04 | Cancel a booking | "Keep booking" keeps it, "Cancel booking" cancels it |
 | W05 | Log out, then log in as staff with a wrong and a right password | The fields can be typed in every time |
-| W06 | Check a guest in, confirm the payment, check out | "Check out" can only be clicked after the payment |
+| W06 | Check a guest in, change the payment method, confirm the payment, check out | "Check out" can only be clicked after the payment |
 | W07 | Log in as the customer again and reload the page | The stay shows as checked out, and the login is kept |
 | W08 | Use a phone-sized window | Nothing is cut off at the side |
+| W09 | The customer checks out alone | Can choose credit card or mobile payment, not cash |
 
 ## Not tested
 

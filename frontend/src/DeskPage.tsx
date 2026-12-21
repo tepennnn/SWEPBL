@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { post, type Reservation, type StayingGuest } from './api'
+import { messageOf, post, type PaymentMethod, type Reservation } from './api'
 import { ConfirmModal, type Confirmation } from './ConfirmModal'
 import { yen } from './format'
 import { StayRow } from './StayRow'
@@ -9,14 +9,19 @@ const customerOf = (stay: Reservation) => stay.customer ?? 'Walk-in guest'
 
 export function DeskPage() {
   const arrivals = useList<Reservation>('desk/arrivals')
-  const guests = useList<StayingGuest>('desk/guests')
+  const guests = useList<Reservation>('desk/guests')
+  const methods = useList<PaymentMethod>('payment-methods')
   const [tab, setTab] = useState<'in' | 'out'>('in')
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
   const [ask, setAsk] = useState<Confirmation | null>(null)
 
-  async function send(action: string, stay: Reservation, done: string) {
-    await post(`desk/${action}`, { number: stay.number })
+  const labelOf = (code: string | null) => methods.items?.find((method) => method.code === code)?.label ?? ''
+
+  async function send(action: string, stay: Reservation, done: string, values = {}) {
+    await post(`desk/${action}`, { number: stay.number, ...values })
     setNotice(done)
+    setError('')
     await Promise.all([arrivals.reload(), guests.reload()])
   }
 
@@ -39,10 +44,18 @@ export function DeskPage() {
     })
   }
 
+  async function changeMethod(stay: Reservation, method: string) {
+    try {
+      await send('payment-method', stay, `Room ${stay.room} pays by: ${labelOf(method)}.`, { method })
+    } catch (e) {
+      setError(messageOf(e))
+    }
+  }
+
   function askPayment(stay: Reservation) {
     setAsk({
       title: 'Confirm this payment?',
-      text: `${customerOf(stay)} in room ${stay.room} has paid ${yen(stay.total)}.`,
+      text: `${customerOf(stay)} in room ${stay.room} has paid ${yen(stay.total)}. Payment method: ${labelOf(stay.method)}.`,
       action: 'Confirm payment',
       run: () => send('payment', stay, `Payment confirmed for room ${stay.room}. You can check the guest out now.`),
     })
@@ -72,6 +85,7 @@ export function DeskPage() {
         <button type="button" className="link" onClick={() => { arrivals.reload(); guests.reload() }}>Refresh</button>
       </div>
       <p className="notice" role="status">{notice}</p>
+      {error && <p className="error" role="alert">{error}</p>}
       {list.error && <p className="error" role="alert">{list.error}</p>}
       {list.items?.length === 0 && (
         <p>{tab === 'in' ? 'No bookings are waiting for check-in.' : 'No guests are staying right now.'}</p>
@@ -85,7 +99,20 @@ export function DeskPage() {
               </StayRow>
             ))
           : guests.items?.map((stay) => (
-              <StayRow key={stay.number} stay={stay} note={`${customerOf(stay)}, ${stay.paid ? 'paid' : 'not paid'}`}>
+              <StayRow key={stay.number} stay={stay} note={
+                <>
+                  {customerOf(stay)}, {stay.paid ? `paid (${labelOf(stay.method)})` : 'not paid'}
+                  {!stay.paid && methods.items && (
+                    <select
+                      aria-label={`Payment method for room ${stay.room}`}
+                      value={stay.method!}
+                      onChange={(e) => changeMethod(stay, e.target.value)}
+                    >
+                      {methods.items.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                    </select>
+                  )}
+                </>
+              }>
                 {!stay.paid && <button type="button" className="primary" onClick={() => askPayment(stay)}>Confirm payment</button>}
                 <button type="button" className={stay.paid ? 'primary' : undefined} disabled={!stay.paid} onClick={() => askCheckOut(stay)}>
                   Check out

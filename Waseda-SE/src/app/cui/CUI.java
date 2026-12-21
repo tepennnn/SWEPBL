@@ -15,6 +15,7 @@ import app.checkout.CheckOutRoomForm;
 import app.reservation.ReserveRoomForm;
 import domain.DbSchema;
 import domain.payment.Payment;
+import domain.payment.PaymentMethod;
 import domain.reservation.Reservation;
 
 /**
@@ -166,18 +167,44 @@ public class CUI {
 		Payment payment = checkoutRoomForm.getPayment(stay);
 		System.out.println("Stay is from " + DateUtil.convertToString(stay.getCheckInDate())
 				+ " to " + DateUtil.convertToString(stay.getCheckOutDate()) + ".");
-		if (payment != null && !payment.isPaid()) {
-			System.out.println("Has the guest paid " + payment.getAmount() + " yen? (y/n)");
+		while (payment != null && !payment.isPaid()) {
+			System.out.println("Fee is " + payment.getAmount() + " yen. Payment method is "
+					+ payment.getMethod().getLabel() + ".");
+			System.out.println("Has the guest paid? (y: yes, n: cancel check-out, m: change payment method)");
 			System.out.print("> ");
 			String answer = reader.readLine();
-			if (answer == null || !answer.trim().equalsIgnoreCase("y")) {
+			if (answer != null && answer.trim().equalsIgnoreCase("y")) {
+				checkoutRoomForm.confirmPayment(stay);
+			}
+			else if (answer != null && answer.trim().equalsIgnoreCase("m")) {
+				changePaymentMethod(checkoutRoomForm, stay);
+			}
+			else {
 				System.out.println("Check-out has been cancelled. The room stays occupied.");
 				return;
 			}
-			checkoutRoomForm.confirmPayment(stay);
+			payment = checkoutRoomForm.getPayment(stay);
 		}
 		checkoutRoomForm.checkOut();
 		System.out.println("Check-out has been completed.");
+	}
+
+	private void changePaymentMethod(CheckOutRoomForm checkoutRoomForm, Reservation stay)
+			throws IOException, AppException {
+		PaymentMethod[] methods = PaymentMethod.values();
+		System.out.println("Select payment method");
+		for (int i = 0; i < methods.length; i++) {
+			System.out.println((i + 1) + ": " + methods[i].getLabel());
+		}
+		System.out.print("> ");
+		String input = reader.readLine();
+		for (int i = 0; i < methods.length; i++) {
+			if (input != null && input.trim().equals(String.valueOf(i + 1))) {
+				checkoutRoomForm.changePaymentMethod(stay, methods[i]);
+				return;
+			}
+		}
+		System.out.println("Invalid input");
 	}
 
 	public static void main(String[] args) throws Exception {

@@ -24,10 +24,16 @@ export interface Reservation extends Stay {
   canEdit: boolean
   canCancel: boolean
   canCheckOut: boolean
+  paid: boolean
+  /** Code of the payment method; null before check-in, when there is no bill yet */
+  method: string | null
 }
 
-export interface StayingGuest extends Reservation {
-  paid: boolean
+export interface PaymentMethod {
+  code: string
+  label: string
+  /** Customers can use it without the front desk */
+  online: boolean
 }
 
 export interface Quote {

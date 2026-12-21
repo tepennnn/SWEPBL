@@ -22,6 +22,8 @@ public class Payment {
 
 	private String status;
 
+	private PaymentMethod method;
+
 	public String getReservationNumber() {
 		return reservationNumber;
 	}
@@ -44,6 +46,14 @@ public class Payment {
 
 	public void setStatus(String status) {
 		this.status = status;
+	}
+
+	public PaymentMethod getMethod() {
+		return method;
+	}
+
+	public void setMethod(PaymentMethod method) {
+		this.method = method;
 	}
 
 	public boolean isPaid() {

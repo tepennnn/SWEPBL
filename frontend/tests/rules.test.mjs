@@ -5,7 +5,7 @@ import { rmSync } from 'node:fs'
 import { test } from 'node:test'
 import { compile, javaArgs } from './server.mjs'
 
-test('B01 to B39 booking rules', () => {
+test('B01 to B44 booking rules', () => {
   const classes = compile()
   try {
     const { status, stdout, stderr } = spawnSync('java', ...javaArgs(classes, 'hrs.BookingRulesTest'))

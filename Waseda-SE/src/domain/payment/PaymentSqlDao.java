@@ -27,7 +27,7 @@ public class PaymentSqlDao implements PaymentDao {
 		ResultSet resultSet = null;
 		try {
 			connection = getConnection();
-			statement = connection.prepareStatement("SELECT RESERVATIONNUMBER, AMOUNT, STATUS FROM "
+			statement = connection.prepareStatement("SELECT RESERVATIONNUMBER, AMOUNT, STATUS, METHOD FROM "
 					+ TABLE_NAME + " WHERE RESERVATIONNUMBER = ?");
 			statement.setString(1, reservationNumber);
 			resultSet = statement.executeQuery();
@@ -38,6 +38,7 @@ public class PaymentSqlDao implements PaymentDao {
 			payment.setReservationNumber(resultSet.getString("RESERVATIONNUMBER"));
 			payment.setAmount(resultSet.getInt("AMOUNT"));
 			payment.setStatus(resultSet.getString("STATUS"));
+			payment.setMethod(PaymentMethod.fromCode(resultSet.getString("METHOD")));
 			return payment;
 		}
 		catch (SQLException e) {
@@ -60,10 +61,11 @@ public class PaymentSqlDao implements PaymentDao {
 		try {
 			connection = getConnection();
 			statement = connection.prepareStatement("UPDATE " + TABLE_NAME
-					+ " SET AMOUNT = ?, STATUS = ? WHERE RESERVATIONNUMBER = ?");
+					+ " SET AMOUNT = ?, STATUS = ?, METHOD = ? WHERE RESERVATIONNUMBER = ?");
 			statement.setInt(1, payment.getAmount());
 			statement.setString(2, payment.getStatus());
-			statement.setString(3, payment.getReservationNumber());
+			statement.setString(3, payment.getMethod().getCode());
+			statement.setString(4, payment.getReservationNumber());
 			statement.executeUpdate();
 		}
 		catch (SQLException e) {
@@ -86,10 +88,11 @@ public class PaymentSqlDao implements PaymentDao {
 		try {
 			connection = getConnection();
 			statement = connection.prepareStatement("INSERT INTO " + TABLE_NAME
-					+ " (RESERVATIONNUMBER, AMOUNT, STATUS) VALUES (?, ?, ?)");
+					+ " (RESERVATIONNUMBER, AMOUNT, STATUS, METHOD) VALUES (?, ?, ?, ?)");
 			statement.setString(1, payment.getReservationNumber());
 			statement.setInt(2, payment.getAmount());
 			statement.setString(3, payment.getStatus());
+			statement.setString(4, payment.getMethod().getCode());
 			statement.executeUpdate();
 		}
 		catch (SQLException e) {

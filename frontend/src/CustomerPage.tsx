@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { post, type Reservation, type Stay } from './api'
+import { post, type PaymentMethod, type Reservation, type Stay } from './api'
 import { ConfirmModal, type Confirmation } from './ConfirmModal'
 import { day, nextDay, today, yen } from './format'
 import { Modal } from './Modal'
@@ -7,8 +7,11 @@ import { StayForm } from './StayForm'
 import { StayRow } from './StayRow'
 import { useList } from './useList'
 
+const checkOutLabel = (stay: Reservation) => (stay.paid ? 'Check out' : 'Check out and pay')
+
 export function CustomerPage() {
   const { items, error, reload } = useList<Reservation>('reservations')
+  const methods = useList<PaymentMethod>('payment-methods')
   const [notice, setNotice] = useState('')
   const [ask, setAsk] = useState<Confirmation | null>(null)
   const [editing, setEditing] = useState<Reservation | null>(null)
@@ -44,10 +47,13 @@ export function CustomerPage() {
   function askCheckOut(stay: Reservation) {
     setAsk({
       title: `Check out of room ${stay.room}?`,
-      text: `Your stay costs ${yen(stay.total)}. If you have not paid at the desk, you pay now.`,
-      action: 'Check out and pay',
-      run: async () => {
-        await post('reservations/checkout', { number: stay.number })
+      text: stay.paid
+        ? `You have already paid ${yen(stay.total)} at the front desk.`
+        : `Your stay costs ${yen(stay.total)}. To pay in cash, go to the front desk.`,
+      action: checkOutLabel(stay),
+      methods: stay.paid ? undefined : methods.items?.filter((method) => method.online),
+      run: async (method) => {
+        await post('reservations/checkout', { number: stay.number, method: method || stay.method! })
         setNotice(`You have checked out of room ${stay.room}. Thank you for staying with us.`)
         await reload()
       },
@@ -76,7 +82,7 @@ export function CustomerPage() {
             {stay.canEdit && <button type="button" onClick={() => setEditing(stay)}>Change</button>}
             {stay.canCancel && <button type="button" onClick={() => askCancel(stay)}>Cancel booking</button>}
             {stay.canCheckOut && (
-              <button type="button" className="primary" onClick={() => askCheckOut(stay)}>Check out and pay</button>
+              <button type="button" className="primary" onClick={() => askCheckOut(stay)}>{checkOutLabel(stay)}</button>
             )}
           </StayRow>
         ))}

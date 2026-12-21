@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.Date;
 import java.util.List;
 
@@ -19,6 +20,7 @@ import app.reservation.Quote;
 import app.reservation.ReserveRoomControl;
 import domain.Db;
 import domain.DbSchema;
+import domain.payment.PaymentMethod;
 import domain.reservation.Reservation;
 import domain.user.User;
 
@@ -54,6 +56,7 @@ public class BookingRulesTest {
 		tests.stays();
 		tests.changes();
 		tests.checkInAndOut();
+		tests.paymentMethods();
 		tests.accounts();
 		tests.textUi();
 		System.out.println();
@@ -190,7 +193,8 @@ public class BookingRulesTest {
 			refused(NOT_OWNED, () -> reserve.changeReservation(number, "bob", day(1), day(2), 1));
 			refused(NOT_OWNED, () -> reserve.cancelReservation(number, "bob"));
 			checkIn.checkIn(number);
-			refused(NOT_OWNED, () -> checkOut.customerCheckOut(number, "bob"));
+			refused(NOT_OWNED, () -> checkOut.customerCheckOut(number, "bob",
+					PaymentMethod.CREDIT_CARD));
 			equal("Checked in", only("alice").getStatus().getLabel());
 		});
 	}
@@ -233,7 +237,8 @@ public class BookingRulesTest {
 		});
 		test("B28 a customer who checks out pays at the same time", () -> {
 			String number = checkedIn("alice");
-			checkOut.customerCheckOut(number, "alice");
+			checkOut.customerCheckOut(number, "alice",
+					PaymentMethod.CREDIT_CARD);
 			equal(true, checkOut.getPayment(number).isPaid());
 			equal("Checked out", only("alice").getStatus().getLabel());
 		});
@@ -250,7 +255,8 @@ public class BookingRulesTest {
 		});
 		test("B31 a booking that is not checked in cannot be checked out", () -> {
 			String number = book("alice", 1, 3, 1).getReservationNumber();
-			refused(NOT_ALLOWED, () -> checkOut.customerCheckOut(number, "alice"));
+			refused(NOT_ALLOWED, () -> checkOut.customerCheckOut(number, "alice",
+					PaymentMethod.CREDIT_CARD));
 			refused(NOT_ALLOWED, () -> checkOut.checkOutReservation(number));
 		});
 		test("B32 cancelled and finished bookings stay closed", () -> {
@@ -258,9 +264,51 @@ public class BookingRulesTest {
 			reserve.cancelReservation(cancelled, "alice");
 			refused(NOT_ALLOWED, () -> checkIn.checkIn(cancelled));
 			String finished = checkedIn("bob");
-			checkOut.customerCheckOut(finished, "bob");
+			checkOut.customerCheckOut(finished, "bob",
+					PaymentMethod.CREDIT_CARD);
 			refused(NOT_ALLOWED, () -> checkIn.checkIn(finished));
 			refused(NOT_ALLOWED, () -> reserve.cancelReservation(finished, "bob"));
+		});
+	}
+
+	// --------------------------------------------------------- payment methods
+
+	private void paymentMethods() {
+		test("B40 a new bill is cash, and staff can change it until it is paid", () -> {
+			String number = checkedIn("alice");
+			equal(PaymentMethod.CASH, checkOut.getPayment(number).getMethod());
+			checkOut.changePaymentMethod(number, PaymentMethod.MOBILE);
+			equal(PaymentMethod.MOBILE, checkOut.getPayment(number).getMethod());
+			equal(false, checkOut.getPayment(number).isPaid());
+			equal(16000, checkOut.getPayment(number).getAmount());
+			checkOut.confirmPayment(number);
+			equal(PaymentMethod.MOBILE, checkOut.getPayment(number).getMethod());
+			refused("The payment has already been confirmed.", () -> checkOut.changePaymentMethod(
+					number, PaymentMethod.CASH));
+		});
+		test("B41 a customer cannot pay cash without the front desk", () -> {
+			String number = checkedIn("alice");
+			refused("This payment method is only possible at the front desk", () -> checkOut
+					.customerCheckOut(number, "alice", PaymentMethod.CASH));
+			equal("Checked in", only("alice").getStatus().getLabel());
+			equal(false, checkOut.getPayment(number).isPaid());
+		});
+		test("B42 a customer who paid at the desk checks out without paying again", () -> {
+			String number = checkedIn("alice");
+			checkOut.confirmPayment(number);
+			checkOut.customerCheckOut(number, "alice", PaymentMethod.CREDIT_CARD);
+			equal(PaymentMethod.CASH, checkOut.getPayment(number).getMethod());
+			equal("Checked out", only("alice").getStatus().getLabel());
+		});
+		test("B43 a database from before payment methods keeps its bills", () -> {
+			String number = checkedIn("alice");
+			Connection connection = Db.getConnection();
+			Statement statement = connection.createStatement();
+			statement.execute("ALTER TABLE PAYMENT DROP COLUMN METHOD");
+			connection.close();
+			DbSchema.ensure();
+			equal(16000, checkOut.getPayment(number).getAmount());
+			equal(PaymentMethod.CASH, checkOut.getPayment(number).getMethod());
 		});
 	}
 
@@ -298,10 +346,18 @@ public class BookingRulesTest {
 	// ----------------------------------------------------------------- text UI
 
 	private void textUi() {
+		test("B44 text UI: 'm' changes the payment method and goes on with check-out", () -> {
+			String number = checkedIn("alice");
+			String output = typeIntoTextUi("3\n1\nm\n2\ny\n9\n");
+			contains("Payment method is Cash.", output);
+			contains("Payment method is Credit card.", output);
+			contains("Check-out has been completed.", output);
+			equal(PaymentMethod.CREDIT_CARD, checkOut.getPayment(number).getMethod());
+		});
 		test("B38 text UI: check-out shows the fee, and 'n' keeps the guest checked in", () -> {
 			checkedIn("alice");
 			String output = typeIntoTextUi("3\n1\nn\n9\n");
-			contains("Has the guest paid 16000 yen? (y/n)", output);
+			contains("Fee is 16000 yen. Payment method is Cash.", output);
 			contains("The room stays occupied.", output);
 			equal("Checked in", only("alice").getStatus().getLabel());
 		});
