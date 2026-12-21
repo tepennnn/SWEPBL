@@ -108,7 +108,8 @@ public class CUI {
 
 		System.out.println("Reservation has been completed.");
 		System.out.println("Stay is from " + DateUtil.convertToString(checkInDate) + " to "
-				+ DateUtil.convertToString(checkOutDate) + " (" + reservation.nights() + " nights).");
+				+ DateUtil.convertToString(checkOutDate) + " (" + reservation.nights()
+				+ (reservation.nights() == 1 ? " night)." : " nights)."));
 		System.out.println("Room number is " + reservation.getRoomNumber() + ".");
 		System.out.println("Total is " + reserveRoomForm.getTotalPrice(reservation) + " yen.");
 		System.out.println("Reservation number is " + reservation.getReservationNumber() + ".");

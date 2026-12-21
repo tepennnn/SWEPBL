@@ -41,10 +41,10 @@ public class ReserveRoomControl {
 			return new Quote(room, DateUtil.daysBetween(checkInDate, checkOutDate));
 		}
 		catch (ReservationException e) {
-			throw wrap("No room for this stay", e, e.getDetailMessages());
+			throw wrap("Cannot book this stay", e, e.getDetailMessages());
 		}
 		catch (RoomException e) {
-			throw wrap("No room for this stay", e, e.getDetailMessages());
+			throw wrap("Cannot book this stay", e, e.getDetailMessages());
 		}
 	}
 
