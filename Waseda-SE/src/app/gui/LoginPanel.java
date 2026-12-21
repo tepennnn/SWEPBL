@@ -1,5 +1,6 @@
 package app.gui;
 
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -105,7 +106,13 @@ class LoginPanel extends JPanel {
 		registerButton.setVisible(!staff);
 		usernameField.setText("");
 		passwordField.setText("");
-		usernameField.requestFocusInWindow();
+	}
+
+	/**
+	 * Field to focus once the login card is visible
+	 */
+	Component getInitialFocus() {
+		return usernameField;
 	}
 
 	private void login() {

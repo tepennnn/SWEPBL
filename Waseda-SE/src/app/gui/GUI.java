@@ -52,31 +52,47 @@ public class GUI {
 		frame.setLocationRelativeTo(null);
 	}
 
+	/**
+	 * Shows the card, then focuses the given component once the card is on screen. Panels are
+	 * only removed after another card is shown, never while one of their components has focus.
+	 */
+	private void showCard(String card, final Component focus) {
+		cards.show(root, card);
+		if (focus != null) {
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					focus.requestFocusInWindow();
+				}
+			});
+		}
+	}
+
 	void showWelcome() {
-		cards.show(root, CARD_WELCOME);
+		showCard(CARD_WELCOME, null);
 	}
 
 	void showLogin(String role) {
 		loginPanel.prepare(role);
-		cards.show(root, CARD_LOGIN);
+		showCard(CARD_LOGIN, loginPanel.getInitialFocus());
 	}
 
 	void showHome(User user) {
-		if (homePanel != null) {
-			root.remove(homePanel);
-		}
+		JPanel previous = homePanel;
 		homePanel = User.ROLE_STAFF.equals(user.getRole()) ? (JPanel) new StaffPanel(this, user)
 				: new CustomerPanel(this, user);
 		root.add(homePanel, CARD_HOME);
-		cards.show(root, CARD_HOME);
+		showCard(CARD_HOME, null);
+		if (previous != null) {
+			root.remove(previous);
+		}
 	}
 
 	void logout() {
+		showWelcome();
 		if (homePanel != null) {
 			root.remove(homePanel);
 			homePanel = null;
 		}
-		showWelcome();
 	}
 
 	JFrame getFrame() {
