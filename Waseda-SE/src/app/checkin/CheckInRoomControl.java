@@ -3,17 +3,19 @@
  */
 package app.checkin;
 
-import java.util.Date;
 import java.util.List;
 
 import app.AppException;
 import app.ManagerFactory;
-import domain.payment.PaymentManager;
 import domain.payment.PaymentException;
-import domain.reservation.ReservationManager;
+import domain.payment.PaymentManager;
+import domain.reservation.Reservation;
 import domain.reservation.ReservationException;
-import domain.room.RoomManager;
+import domain.reservation.ReservationManager;
+import domain.reservation.ReservationStatus;
+import domain.room.Room;
 import domain.room.RoomException;
+import domain.room.RoomManager;
 
 /**
  * Control class for Check-in Customer
@@ -21,21 +23,23 @@ import domain.room.RoomException;
  */
 public class CheckInRoomControl {
 
+	/**
+	 * Checks the guest in to the room of the reservation and opens the bill for the stay.
+	 *
+	 * @return room number
+	 */
 	public String checkIn(String reservationNumber) throws AppException {
 		try {
-			//Consume reservation
 			ReservationManager reservationManager = getReservationManager();
-			Date stayingDate = reservationManager.consumeReservation(reservationNumber);
+			Reservation reservation = reservationManager.getReservation(reservationNumber);
+			reservationManager.requireStatusChange(reservation, ReservationStatus.CHECKED_IN);
 
-			//Assign room
-			RoomManager roomManager = getRoomManager();
-			String roomNumber = roomManager.assignCustomer(stayingDate);
+			//Create payment: nights x price of the room
+			Room room = getRoomManager().getRoom(reservation.getRoomNumber());
+			getPaymentManager().createPayment(reservationNumber, room.priceFor(reservation.nights()));
 
-			//Create payment
-			PaymentManager paymentManager = getPaymentManager();
-			paymentManager.createPayment(stayingDate, roomNumber);
-
-			return roomNumber;
+			reservationManager.changeStatus(reservation, ReservationStatus.CHECKED_IN);
+			return reservation.getRoomNumber();
 		}
 		catch (ReservationException e) {
 			throw wrap("Failed to check-in", e, e.getDetailMessages());
@@ -49,11 +53,11 @@ public class CheckInRoomControl {
 	}
 
 	/**
-	 * Reservations that have not been checked in, cancelled or denied yet
+	 * Reservations waiting for check-in
 	 */
-	public List getPendingReservations() throws AppException {
+	public List<Reservation> getPendingReservations() throws AppException {
 		try {
-			return getReservationManager().getPendingReservations();
+			return getReservationManager().getReservationsByStatus(ReservationStatus.BOOKED);
 		}
 		catch (ReservationException e) {
 			throw wrap("Failed to load reservations", e, e.getDetailMessages());
@@ -61,17 +65,15 @@ public class CheckInRoomControl {
 	}
 
 	/**
-	 * Staff refuses check-in: the reservation is cancelled and the night is freed up again
+	 * Staff refuses check-in; the room becomes free again for those dates
 	 */
 	public void denyCheckIn(String reservationNumber) throws AppException {
 		try {
-			Date stayingDate = getReservationManager().cancelReservation(reservationNumber, null);
-			getRoomManager().updateRoomAvailableQty(stayingDate, 1);
+			ReservationManager reservationManager = getReservationManager();
+			Reservation reservation = reservationManager.getReservation(reservationNumber);
+			reservationManager.changeStatus(reservation, ReservationStatus.DENIED);
 		}
 		catch (ReservationException e) {
-			throw wrap("Failed to deny check-in", e, e.getDetailMessages());
-		}
-		catch (RoomException e) {
 			throw wrap("Failed to deny check-in", e, e.getDetailMessages());
 		}
 	}

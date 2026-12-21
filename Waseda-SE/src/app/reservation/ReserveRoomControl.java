@@ -5,47 +5,68 @@ package app.reservation;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 import util.DateUtil;
 import app.AppException;
 import app.ManagerFactory;
-import domain.reservation.ReservationManager;
+import domain.reservation.Reservation;
 import domain.reservation.ReservationException;
-import domain.room.RoomManager;
+import domain.reservation.ReservationManager;
+import domain.reservation.ReservationStatus;
+import domain.room.Room;
 import domain.room.RoomException;
+import domain.room.RoomManager;
 
 /**
- * Control class for Reserve Room (and the customer's view / edit / cancel of their bookings)
- *
+ * Control class for Reserve Room (and the customer's view / edit / cancel of their bookings)<br>
+ * A stay gets the lowest-numbered room that takes the guests and is free on all its nights.
  */
 public class ReserveRoomControl {
 
-	public String makeReservation(Date stayingDate) throws AppException {
-		return makeReservation(stayingDate, null);
+	public Quote quote(Date checkInDate, Date checkOutDate, int guests) throws AppException {
+		return quote(checkInDate, checkOutDate, guests, null);
 	}
 
-	public String makeReservation(Date stayingDate, String customerId) throws AppException {
-		//Permitting only one night so that change amount of availableQty is always -1
-		int availableQtyOfChange = -1;
+	/**
+	 * Finds the room for the stay without booking it.
+	 *
+	 * @param excludeReservationNumber reservation being edited (its own room counts as free), or
+	 *            null
+	 */
+	public Quote quote(Date checkInDate, Date checkOutDate, int guests,
+			String excludeReservationNumber) throws AppException {
 		try {
-			//Update number of available rooms
-			RoomManager roomManager = getRoomManager();
-			roomManager.updateRoomAvailableQty(stayingDate, availableQtyOfChange);
-
-			//Create reservation
-			ReservationManager reservationManager = getReservationManager();
-			String reservationNumber = reservationManager.createReservation(stayingDate, customerId);
-			return reservationNumber;
+			Room room = findRoom(checkInDate, checkOutDate, guests, excludeReservationNumber);
+			return new Quote(room, DateUtil.daysBetween(checkInDate, checkOutDate));
+		}
+		catch (ReservationException e) {
+			throw wrap("No room for this stay", e, e.getDetailMessages());
 		}
 		catch (RoomException e) {
-			throw wrap("Failed to reserve", e, e.getDetailMessages());
+			throw wrap("No room for this stay", e, e.getDetailMessages());
+		}
+	}
+
+	/**
+	 * @param customerId username of the customer, or null for a reservation made at the desk
+	 */
+	public Reservation makeReservation(String customerId, Date checkInDate, Date checkOutDate,
+			int guests) throws AppException {
+		try {
+			Room room = findRoom(checkInDate, checkOutDate, guests, null);
+			return getReservationManager().createReservation(customerId, room.getRoomNumber(),
+					checkInDate, checkOutDate, guests);
 		}
 		catch (ReservationException e) {
 			throw wrap("Failed to reserve", e, e.getDetailMessages());
 		}
+		catch (RoomException e) {
+			throw wrap("Failed to reserve", e, e.getDetailMessages());
+		}
 	}
 
-	public List getCustomerReservations(String customerId) throws AppException {
+	public List<Reservation> getCustomerReservations(String customerId) throws AppException {
 		try {
 			return getReservationManager().getReservationsByCustomer(customerId);
 		}
@@ -54,42 +75,62 @@ public class ReserveRoomControl {
 		}
 	}
 
-	public void cancelReservation(String reservationNumber, String customerId) throws AppException {
+	/**
+	 * Price of the whole stay in the reservation's room
+	 */
+	public int getTotalPrice(Reservation reservation) throws AppException {
 		try {
-			Date stayingDate = getReservationManager().cancelReservation(reservationNumber, customerId);
-			//Give the room back for that night
-			getRoomManager().updateRoomAvailableQty(stayingDate, 1);
-		}
-		catch (ReservationException e) {
-			throw wrap("Failed to cancel reservation", e, e.getDetailMessages());
+			return getRoomManager().getRoom(reservation.getRoomNumber()).priceFor(
+					reservation.nights());
 		}
 		catch (RoomException e) {
+			throw wrap("Failed to load room", e, e.getDetailMessages());
+		}
+	}
+
+	/**
+	 * Changes dates and guests of the customer's booking; the room is searched again, with the
+	 * booking's current room counting as free.
+	 */
+	public Reservation changeReservation(String reservationNumber, String customerId,
+			Date checkInDate, Date checkOutDate, int guests) throws AppException {
+		try {
+			ReservationManager reservationManager = getReservationManager();
+			Reservation reservation = reservationManager.getCustomerReservation(reservationNumber,
+					customerId);
+			reservationManager.requireEditable(reservation);
+			Room room = findRoom(checkInDate, checkOutDate, guests, reservationNumber);
+			reservationManager.changeStay(reservation, room.getRoomNumber(), checkInDate,
+					checkOutDate, guests);
+			return reservation;
+		}
+		catch (ReservationException e) {
+			throw wrap("Failed to change reservation", e, e.getDetailMessages());
+		}
+		catch (RoomException e) {
+			throw wrap("Failed to change reservation", e, e.getDetailMessages());
+		}
+	}
+
+	public void cancelReservation(String reservationNumber, String customerId) throws AppException {
+		try {
+			ReservationManager reservationManager = getReservationManager();
+			Reservation reservation = reservationManager.getCustomerReservation(reservationNumber,
+					customerId);
+			reservationManager.changeStatus(reservation, ReservationStatus.CANCELLED);
+		}
+		catch (ReservationException e) {
 			throw wrap("Failed to cancel reservation", e, e.getDetailMessages());
 		}
 	}
 
-	public void changeReservation(String reservationNumber, String customerId, Date newStayingDate)
-			throws AppException {
-		try {
-			ReservationManager reservationManager = getReservationManager();
-			Date oldStayingDate = reservationManager.getActiveReservation(reservationNumber,
-					customerId).getStayingDate();
-			if (DateUtil.convertToString(oldStayingDate).equals(
-					DateUtil.convertToString(newStayingDate))) {
-				return;
-			}
-			RoomManager roomManager = getRoomManager();
-			//Take a room on the new date first: fails here if that night is full
-			roomManager.updateRoomAvailableQty(newStayingDate, -1);
-			reservationManager.changeStayingDate(reservationNumber, customerId, newStayingDate);
-			roomManager.updateRoomAvailableQty(oldStayingDate, 1);
-		}
-		catch (ReservationException e) {
-			throw wrap("Failed to change reservation", e, e.getDetailMessages());
-		}
-		catch (RoomException e) {
-			throw wrap("Failed to change reservation", e, e.getDetailMessages());
-		}
+	private Room findRoom(Date checkInDate, Date checkOutDate, int guests,
+			String excludeReservationNumber) throws ReservationException, RoomException {
+		ReservationManager reservationManager = getReservationManager();
+		reservationManager.validateStay(checkInDate, checkOutDate, guests);
+		Set<String> blocked = reservationManager.getBlockedRoomNumbers(checkInDate, checkOutDate,
+				excludeReservationNumber);
+		return getRoomManager().findAvailableRoom(guests, blocked);
 	}
 
 	private AppException wrap(String message, Exception cause, List details) {

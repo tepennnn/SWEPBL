@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Exception specific to payment
- * 
+ *
  */
 public class PaymentException extends Exception {
 
@@ -16,7 +16,7 @@ public class PaymentException extends Exception {
 
 	public static final int CODE_PAYMENT_NOT_FOUND = 1;
 
-	public static final int CODE_PAYMENT_ALREADY_CONSUMED = 2;
+	public static final int CODE_PAYMENT_ALREADY_PAID = 2;
 
 	public static final int CODE_DB_EXEC_QUERY_ERROR = 3;
 
@@ -26,7 +26,7 @@ public class PaymentException extends Exception {
 
 	private static final String MESSAGE_PAYMENT_NOT_FOUND = "No applicable payment data was found.";
 
-	private static final String MESSAGE_PAYMENT_ALREADY_CONSUMED = "The relevant payment data has already been completed.";
+	private static final String MESSAGE_PAYMENT_ALREADY_PAID = "The payment has already been confirmed.";
 
 	private static final String MESSAGE_DB_EXEC_QUERY_ERROR = "An error occurred while executing the query.";
 
@@ -56,8 +56,8 @@ public class PaymentException extends Exception {
 			case CODE_PAYMENT_NOT_FOUND:
 				result = MESSAGE_PAYMENT_NOT_FOUND;
 				break;
-			case CODE_PAYMENT_ALREADY_CONSUMED:
-				result = MESSAGE_PAYMENT_ALREADY_CONSUMED;
+			case CODE_PAYMENT_ALREADY_PAID:
+				result = MESSAGE_PAYMENT_ALREADY_PAID;
 				break;
 			case CODE_DB_EXEC_QUERY_ERROR:
 				result = MESSAGE_DB_EXEC_QUERY_ERROR;

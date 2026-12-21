@@ -4,78 +4,35 @@
 package domain.room;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import util.DateUtil;
 import domain.Db;
 
 /**
  * DB SQL implementation of Room Data Object interface<br>
- * 
+ *
  */
 public class RoomSqlDao implements RoomDao {
 
-	private static final String TABLE_NAME = "ROOM";
-
-	/**
-	 * @see domain.room.RoomDao#getRooms()
-	 */
-	public List getRooms() throws RoomException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
-		Connection connection = null;
-		List roomList = new ArrayList();
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT roomnumber FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(";");
-			resultSet = statement.executeQuery(sql.toString());
-			while (resultSet.next()) {
-				roomList.add(resultSet.getString("roomnumber"));
-			}
-		}
-		catch (SQLException e) {
-			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
-			exception.getDetailMessages().add("getRooms()");
-			throw exception;
-		}
-		finally {
-			close(resultSet, statement, connection);
-		}
-		return roomList;
-	}
+	private static final String SELECT = "SELECT ROOMNUMBER, CAPACITY, PRICE FROM ROOM";
 
 	/**
 	 * @see domain.room.RoomDao#getRoom(java.lang.String)
 	 */
 	public Room getRoom(String roomNumber) throws RoomException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
 		Connection connection = null;
-		Room room = null;
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT roomnumber, stayingdate FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(" WHERE ROOMNUMBER='");
-			sql.append(roomNumber);
-			sql.append("';");
-
-			resultSet = statement.executeQuery(sql.toString());
-			if (resultSet.next() == true) {
-				room = new Room();
-				room.setRoomNumber(roomNumber);
-				room.setStayingDate(DateUtil.convertToDate(resultSet.getString("stayingDate")));
-			}
+			statement = connection.prepareStatement(SELECT + " WHERE ROOMNUMBER = ?");
+			statement.setString(1, roomNumber);
+			resultSet = statement.executeQuery();
+			return resultSet.next() ? toRoom(resultSet) : null;
 		}
 		catch (SQLException e) {
 			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
@@ -85,127 +42,57 @@ public class RoomSqlDao implements RoomDao {
 		finally {
 			close(resultSet, statement, connection);
 		}
+	}
+
+	/**
+	 * ROOMNUMBER is a VARCHAR, so it is cast to sort 2 before 10.
+	 *
+	 * @see domain.room.RoomDao#getRoomsWithCapacity(int)
+	 */
+	public List<Room> getRoomsWithCapacity(int minCapacity) throws RoomException {
+		Connection connection = null;
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
+		List<Room> rooms = new ArrayList<Room>();
+		try {
+			connection = getConnection();
+			statement = connection.prepareStatement(SELECT
+					+ " WHERE CAPACITY >= ? ORDER BY CAST(ROOMNUMBER AS INTEGER)");
+			statement.setInt(1, minCapacity);
+			resultSet = statement.executeQuery();
+			while (resultSet.next()) {
+				rooms.add(toRoom(resultSet));
+			}
+		}
+		catch (SQLException e) {
+			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
+			exception.getDetailMessages().add("getRoomsWithCapacity()");
+			throw exception;
+		}
+		finally {
+			close(resultSet, statement, connection);
+		}
+		return rooms;
+	}
+
+	private Room toRoom(ResultSet resultSet) throws SQLException {
+		Room room = new Room();
+		room.setRoomNumber(resultSet.getString("ROOMNUMBER"));
+		room.setCapacity(resultSet.getInt("CAPACITY"));
+		room.setPrice(resultSet.getInt("PRICE"));
 		return room;
 	}
 
-	/**
-	 * @see domain.room.RoomDao#getEmptyRooms()
-	 */
-	public List getEmptyRooms() throws RoomException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
-		Connection connection = null;
-		List emptyRoomList = new ArrayList();
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT roomnumber FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(" WHERE stayingdate='';");
-			resultSet = statement.executeQuery(sql.toString());
-			while (resultSet.next()) {
-				Room room = new Room();
-				room.setRoomNumber(resultSet.getString("roomnumber"));
-				emptyRoomList.add(room);
-			}
-		}
-		catch (SQLException e) {
-			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
-			exception.getDetailMessages().add("getEmptyRooms()");
-			throw exception;
-		}
-		finally {
-			close(resultSet, statement, connection);
-		}
-		return emptyRoomList;
-	}
-
-	/**
-	 * @see domain.room.RoomDao#getOccupiedRooms()
-	 */
-	public List getOccupiedRooms() throws RoomException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
-		Connection connection = null;
-		List occupiedRoomList = new ArrayList();
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT roomnumber, stayingdate FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(" WHERE stayingdate<>'' ORDER BY roomnumber;");
-			resultSet = statement.executeQuery(sql.toString());
-			while (resultSet.next()) {
-				Room room = new Room();
-				room.setRoomNumber(resultSet.getString("roomnumber"));
-				room.setStayingDate(DateUtil.convertToDate(resultSet.getString("stayingdate")));
-				occupiedRoomList.add(room);
-			}
-		}
-		catch (SQLException e) {
-			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
-			exception.getDetailMessages().add("getOccupiedRooms()");
-			throw exception;
-		}
-		finally {
-			close(resultSet, statement, connection);
-		}
-		return occupiedRoomList;
-	}
-
-	/**
-	 * @see domain.room.RoomDao#updateRoom(domain.room.Room)
-	 */
-	public void updateRoom(Room room) throws RoomException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		Connection connection = null;
-		ResultSet resultSet = null;
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("UPDATE ");
-			sql.append(TABLE_NAME);
-			sql.append(" SET stayingdate =");
-			//Room status and staying date share the same portion on DB table
-			if (room.getStayingDate() == null) {
-				sql.append("''");
-			}
-			else {
-				sql.append("'");
-				sql.append(DateUtil.convertToString(room.getStayingDate()));
-				sql.append("'");
-			}
-			sql.append(" WHERE roomnumber='");
-			sql.append(room.getRoomNumber());
-			sql.append("';");
-			resultSet = statement.executeQuery(sql.toString());
-		}
-		catch (SQLException e) {
-			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
-			exception.getDetailMessages().add("updateRoom()");
-			throw exception;
-		}
-		finally {
-			close(resultSet, statement, connection);
-		}
-
-	}
-
 	private Connection getConnection() throws RoomException {
-		Connection connection = null;
 		try {
-			connection = Db.getConnection();
+			return Db.getConnection();
 		}
-		catch (Exception e) {
+		catch (SQLException e) {
 			throw new RoomException(RoomException.CODE_DB_CONNECT_ERROR, e);
 		}
-		return connection;
 	}
 
-	private void close(ResultSet resultSet, Statement statement, Connection connection)
+	private void close(ResultSet resultSet, PreparedStatement statement, Connection connection)
 			throws RoomException {
 		try {
 			if (resultSet != null) {

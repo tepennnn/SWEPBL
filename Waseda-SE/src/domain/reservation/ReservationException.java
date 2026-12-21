@@ -6,9 +6,11 @@ package domain.reservation;
 import java.util.ArrayList;
 import java.util.List;
 
+import domain.room.RoomType;
+
 /**
  * Exception specific to reservation
- * 
+ *
  */
 public class ReservationException extends Exception {
 
@@ -16,7 +18,7 @@ public class ReservationException extends Exception {
 
 	public static final int CODE_RESERVATION_NOT_FOUND = 1;
 
-	public static final int CODE_RESERVATION_ALREADY_CONSUMED = 2;
+	public static final int CODE_STATUS_NOT_ALLOWED = 2;
 
 	public static final int CODE_DB_EXEC_QUERY_ERROR = 3;
 
@@ -24,13 +26,17 @@ public class ReservationException extends Exception {
 
 	public static final int CODE_DB_CLOSE_ERROR = 5;
 
-	public static final int CODE_RESERVATION_NOT_ACTIVE = 6;
+	public static final int CODE_INVALID_STAY_DATES = 6;
 
 	public static final int CODE_RESERVATION_NOT_OWNED = 7;
 
+	public static final int CODE_INVALID_GUESTS = 8;
+
+	public static final int CODE_CHECK_IN_DATE_PAST = 9;
+
 	private static final String MESSAGE_RESERVATION_NOT_FOUND = "Reservation not found";
 
-	private static final String MESSAGE_RESERVATION_ALREADY_CONSUMED = "Reservation already consumed";
+	private static final String MESSAGE_STATUS_NOT_ALLOWED = "Not possible in the reservation's current status";
 
 	private static final String MESSAGE_DB_EXEC_QUERY_ERROR = "DB execution query error";
 
@@ -38,9 +44,14 @@ public class ReservationException extends Exception {
 
 	private static final String MESSAGE_DB_CLOSE_ERROR = "DB close error";
 
-	private static final String MESSAGE_RESERVATION_NOT_ACTIVE = "Reservation is already checked in or cancelled";
+	private static final String MESSAGE_INVALID_STAY_DATES = "The check-out date must be after the check-in date";
 
 	private static final String MESSAGE_RESERVATION_NOT_OWNED = "Reservation belongs to another customer";
+
+	private static final String MESSAGE_INVALID_GUESTS = "The number of guests must be from 1 to "
+			+ RoomType.maxCapacity();
+
+	private static final String MESSAGE_CHECK_IN_DATE_PAST = "The check-in date cannot be in the past";
 
 	private int code;
 
@@ -64,8 +75,8 @@ public class ReservationException extends Exception {
 			case CODE_RESERVATION_NOT_FOUND:
 				result = MESSAGE_RESERVATION_NOT_FOUND;
 				break;
-			case CODE_RESERVATION_ALREADY_CONSUMED:
-				result = MESSAGE_RESERVATION_ALREADY_CONSUMED;
+			case CODE_STATUS_NOT_ALLOWED:
+				result = MESSAGE_STATUS_NOT_ALLOWED;
 				break;
 			case CODE_DB_EXEC_QUERY_ERROR:
 				result = MESSAGE_DB_EXEC_QUERY_ERROR;
@@ -76,11 +87,17 @@ public class ReservationException extends Exception {
 			case CODE_DB_CLOSE_ERROR:
 				result = MESSAGE_DB_CLOSE_ERROR;
 				break;
-			case CODE_RESERVATION_NOT_ACTIVE:
-				result = MESSAGE_RESERVATION_NOT_ACTIVE;
+			case CODE_INVALID_STAY_DATES:
+				result = MESSAGE_INVALID_STAY_DATES;
 				break;
 			case CODE_RESERVATION_NOT_OWNED:
 				result = MESSAGE_RESERVATION_NOT_OWNED;
+				break;
+			case CODE_INVALID_GUESTS:
+				result = MESSAGE_INVALID_GUESTS;
+				break;
+			case CODE_CHECK_IN_DATE_PAST:
+				result = MESSAGE_CHECK_IN_DATE_PAST;
 				break;
 			default:
 				result = "";

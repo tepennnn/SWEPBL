@@ -2,22 +2,13 @@ package app.gui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
 import javax.swing.table.DefaultTableModel;
 
 import util.DateUtil;
@@ -26,109 +17,109 @@ import app.checkin.CheckInRoomControl;
 import app.checkout.CheckOutRoomControl;
 import domain.payment.Payment;
 import domain.reservation.Reservation;
-import domain.room.Room;
 import domain.user.User;
 
 /**
  * Hotel staff screen.<br>
- * Check-in tab: confirm or deny pending reservations.<br>
- * Check-out tab: confirm payment for an occupied room, then check it out.
+ * Check-in tab: confirm or deny booked reservations.<br>
+ * Check-out tab: confirm payment of a staying guest, then check them out.
  */
 class StaffPanel extends JPanel {
-
-	private static final String PAID = "Paid";
-
-	private static final String UNPAID = "Unpaid";
 
 	private final CheckInRoomControl checkInRoomControl = new CheckInRoomControl();
 
 	private final CheckOutRoomControl checkOutRoomControl = new CheckOutRoomControl();
 
-	private final DefaultTableModel checkInModel = readOnlyModel(new Object[] {
-			"Reservation number", "Staying date", "Customer" });
+	private final DefaultTableModel checkInModel = GUI.readOnlyModel(new Object[] { "No.",
+			"Customer", "Room", "Check-in", "Check-out", "Guests" });
 
 	private final JTable checkInTable = new JTable(checkInModel);
+
+	private final List<Reservation> checkInRows = new ArrayList<Reservation>();
 
 	private final JButton confirmCheckInButton = new JButton("Confirm check-in");
 
 	private final JButton denyCheckInButton = new JButton("Deny");
 
-	private final DefaultTableModel checkOutModel = readOnlyModel(new Object[] { "Room",
-			"Staying date", "Amount (yen)", "Payment" });
+	private final DefaultTableModel checkOutModel = GUI.readOnlyModel(new Object[] { "No.",
+			"Room", "Customer", "Check-in", "Check-out", "Amount (yen)", "Payment" });
 
 	private final JTable checkOutTable = new JTable(checkOutModel);
+
+	private final List<Reservation> checkOutRows = new ArrayList<Reservation>();
+
+	/** Payment of each check-out row (null if none was recorded) */
+	private final List<Payment> checkOutPayments = new ArrayList<Payment>();
 
 	private final JButton confirmPaymentButton = new JButton("Confirm payment");
 
 	private final JButton checkOutButton = new JButton("Check out");
 
+	private final JTabbedPane tabs = new JTabbedPane();
+
 	StaffPanel(GUI gui, User user) {
 		super(new BorderLayout());
 		add(new HeaderBar(gui, user, "Front desk"), BorderLayout.NORTH);
 
-		final JTabbedPane tabs = new JTabbedPane();
-		tabs.addTab("Check-in", buildCheckInTab());
-		tabs.addTab("Check-out", buildCheckOutTab());
-		tabs.addChangeListener(new ChangeListener() {
-			public void stateChanged(ChangeEvent e) {
-				if (tabs.getSelectedIndex() == 0) {
-					refreshCheckIn();
-				}
-				else {
-					refreshCheckOut();
-				}
-			}
-		});
+		GUI.columnWidths(checkInTable, 130, 120, 60, 95, 95, 60);
+		GUI.columnWidths(checkOutTable, 130, 60, 120, 95, 95, 100, 80);
+		tabs.addTab("Check-in", buildTab(checkInTable, confirmCheckInButton, denyCheckInButton));
+		tabs.addTab("Check-out", buildTab(checkOutTable, checkOutButton, confirmPaymentButton));
+		tabs.addChangeListener(e -> refreshSelectedTab());
 		add(tabs, BorderLayout.CENTER);
+
+		confirmCheckInButton.addActionListener(e -> confirmCheckIn());
+		denyCheckInButton.addActionListener(e -> denyCheckIn());
+		checkInTable.getSelectionModel().addListSelectionListener(e -> updateCheckInButtons());
+		confirmPaymentButton.addActionListener(e -> confirmPayment());
+		checkOutButton.addActionListener(e -> checkOut());
+		checkOutTable.getSelectionModel().addListSelectionListener(e -> updateCheckOutButtons());
 
 		refreshCheckIn();
 	}
 
-	// ---------------------------------------------------------------- check-in
-
-	private JPanel buildCheckInTab() {
+	/**
+	 * Table with Refresh and the given buttons (rightmost first) under it
+	 */
+	private JPanel buildTab(JTable table, JButton primary, JButton secondary) {
 		JPanel panel = new JPanel(new BorderLayout());
-		panel.add(tableScroll(checkInTable), BorderLayout.CENTER);
-
+		panel.add(GUI.tableScroll(table), BorderLayout.CENTER);
 		JButton refresh = new JButton("Refresh");
+		refresh.addActionListener(e -> refreshSelectedTab());
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		buttons.add(refresh);
-		buttons.add(denyCheckInButton);
-		buttons.add(confirmCheckInButton);
+		buttons.add(secondary);
+		buttons.add(primary);
 		panel.add(buttons, BorderLayout.SOUTH);
-
-		refresh.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				refreshCheckIn();
-			}
-		});
-		confirmCheckInButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				confirmCheckIn();
-			}
-		});
-		denyCheckInButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				denyCheckIn();
-			}
-		});
-		checkInTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-			public void valueChanged(ListSelectionEvent e) {
-				updateCheckInButtons();
-			}
-		});
 		return panel;
 	}
 
+	private void refreshSelectedTab() {
+		if (tabs.getSelectedIndex() == 0) {
+			refreshCheckIn();
+		}
+		else {
+			refreshCheckOut();
+		}
+	}
+
+	private static String customerLabel(Reservation reservation) {
+		return reservation.getCustomerId() != null ? reservation.getCustomerId() : "(walk-in)";
+	}
+
+	// ---------------------------------------------------------------- check-in
+
 	private void refreshCheckIn() {
 		checkInModel.setRowCount(0);
+		checkInRows.clear();
 		try {
-			List reservations = checkInRoomControl.getPendingReservations();
-			for (Iterator it = reservations.iterator(); it.hasNext();) {
-				Reservation reservation = (Reservation) it.next();
+			for (Reservation reservation : checkInRoomControl.getPendingReservations()) {
+				checkInRows.add(reservation);
 				checkInModel.addRow(new Object[] { reservation.getReservationNumber(),
-						DateUtil.convertToString(reservation.getStayingDate()),
-						reservation.getCustomerId() != null ? reservation.getCustomerId() : "(walk-in)" });
+						customerLabel(reservation), reservation.getRoomNumber(),
+						DateUtil.convertToString(reservation.getCheckInDate()),
+						DateUtil.convertToString(reservation.getCheckOutDate()),
+						reservation.getGuests() });
 			}
 		}
 		catch (AppException e) {
@@ -148,14 +139,16 @@ class StaffPanel extends JPanel {
 		if (row < 0) {
 			return;
 		}
-		String number = (String) checkInModel.getValueAt(row, 0);
-		if (!GUI.confirm(this, "Check in reservation " + number + " (" + checkInModel.getValueAt(row, 2) + ")?")) {
+		Reservation reservation = checkInRows.get(row);
+		String number = reservation.getReservationNumber();
+		if (!GUI.confirm(this, "Check in reservation " + number + " ("
+				+ customerLabel(reservation) + ") to room " + reservation.getRoomNumber() + "?")) {
 			return;
 		}
 		try {
 			String roomNumber = checkInRoomControl.checkIn(number);
 			refreshCheckIn();
-			GUI.showInfo(this, "Check-in completed.\nAssigned room: " + roomNumber);
+			GUI.showInfo(this, "Check-in completed.\nRoom: " + roomNumber);
 		}
 		catch (AppException e) {
 			GUI.showError(this, e);
@@ -168,9 +161,9 @@ class StaffPanel extends JPanel {
 		if (row < 0) {
 			return;
 		}
-		String number = (String) checkInModel.getValueAt(row, 0);
+		String number = checkInRows.get(row).getReservationNumber();
 		if (!GUI.confirm(this, "Deny check-in for reservation " + number
-				+ "?\nThe reservation will be cancelled.")) {
+				+ "?\nThe reservation will be closed and its room freed.")) {
 			return;
 		}
 		try {
@@ -185,53 +178,32 @@ class StaffPanel extends JPanel {
 
 	// --------------------------------------------------------------- check-out
 
-	private JPanel buildCheckOutTab() {
-		JPanel panel = new JPanel(new BorderLayout());
-		panel.add(tableScroll(checkOutTable), BorderLayout.CENTER);
-
-		JButton refresh = new JButton("Refresh");
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-		buttons.add(refresh);
-		buttons.add(confirmPaymentButton);
-		buttons.add(checkOutButton);
-		panel.add(buttons, BorderLayout.SOUTH);
-
-		refresh.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				refreshCheckOut();
-			}
-		});
-		confirmPaymentButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				confirmPayment();
-			}
-		});
-		checkOutButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				checkOut();
-			}
-		});
-		checkOutTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-			public void valueChanged(ListSelectionEvent e) {
-				updateCheckOutButtons();
-			}
-		});
-		return panel;
+	private void refreshCheckOut() {
+		refreshCheckOut(null);
 	}
 
-	private void refreshCheckOut() {
+	/**
+	 * Reloads the table and selects the reservation with the given number, if any
+	 */
+	private void refreshCheckOut(String selectNumber) {
 		checkOutModel.setRowCount(0);
+		checkOutRows.clear();
+		checkOutPayments.clear();
 		try {
-			List rooms = checkOutRoomControl.getOccupiedRooms();
-			for (Iterator it = rooms.iterator(); it.hasNext();) {
-				Room room = (Room) it.next();
-				Payment payment = checkOutRoomControl.getPayment(room);
-				checkOutModel.addRow(new Object[] {
-						room.getRoomNumber(),
-						DateUtil.convertToString(room.getStayingDate()),
-						payment != null ? String.valueOf(payment.getAmount()) : "-",
-						payment != null && Payment.PAYMENT_STATUS_CONSUME.equals(payment.getStatus()) ? PAID
-								: UNPAID });
+			for (Reservation reservation : checkOutRoomControl.getCheckedInReservations()) {
+				Payment payment = checkOutRoomControl.getPayment(reservation.getReservationNumber());
+				checkOutRows.add(reservation);
+				checkOutPayments.add(payment);
+				checkOutModel.addRow(new Object[] { reservation.getReservationNumber(),
+						reservation.getRoomNumber(), customerLabel(reservation),
+						DateUtil.convertToString(reservation.getCheckInDate()),
+						DateUtil.convertToString(reservation.getCheckOutDate()),
+						payment != null ? GUI.yen(payment.getAmount()) : "-",
+						payment != null && payment.isPaid() ? "Paid" : "Unpaid" });
+				if (reservation.getReservationNumber().equals(selectNumber)) {
+					int last = checkOutRows.size() - 1;
+					checkOutTable.setRowSelectionInterval(last, last);
+				}
 			}
 		}
 		catch (AppException e) {
@@ -242,9 +214,9 @@ class StaffPanel extends JPanel {
 
 	private void updateCheckOutButtons() {
 		int row = checkOutTable.getSelectedRow();
-		boolean paid = row >= 0 && PAID.equals(checkOutModel.getValueAt(row, 3));
-		confirmPaymentButton.setEnabled(row >= 0 && !paid);
-		checkOutButton.setEnabled(paid);
+		Payment payment = row >= 0 ? checkOutPayments.get(row) : null;
+		confirmPaymentButton.setEnabled(payment != null && !payment.isPaid());
+		checkOutButton.setEnabled(payment != null && payment.isPaid());
 	}
 
 	private void confirmPayment() {
@@ -252,19 +224,19 @@ class StaffPanel extends JPanel {
 		if (row < 0) {
 			return;
 		}
-		String roomNumber = (String) checkOutModel.getValueAt(row, 0);
-		if (!GUI.confirm(this, "Confirm that the customer in room " + roomNumber + " paid "
-				+ checkOutModel.getValueAt(row, 2) + " yen?")) {
+		Reservation reservation = checkOutRows.get(row);
+		String number = reservation.getReservationNumber();
+		if (!GUI.confirm(this, "Confirm that the guest in room " + reservation.getRoomNumber()
+				+ " paid " + checkOutModel.getValueAt(row, 5) + " yen?")) {
 			return;
 		}
 		try {
-			checkOutRoomControl.confirmPayment(roomNumber);
-			refreshCheckOut();
-			reselect(roomNumber);
+			checkOutRoomControl.confirmPayment(number);
+			refreshCheckOut(number);
 		}
 		catch (AppException e) {
 			GUI.showError(this, e);
-			refreshCheckOut();
+			refreshCheckOut(number);
 		}
 	}
 
@@ -273,46 +245,18 @@ class StaffPanel extends JPanel {
 		if (row < 0) {
 			return;
 		}
-		String roomNumber = (String) checkOutModel.getValueAt(row, 0);
+		String roomNumber = checkOutRows.get(row).getRoomNumber();
 		if (!GUI.confirm(this, "Check out room " + roomNumber + "?")) {
 			return;
 		}
 		try {
 			checkOutRoomControl.checkOut(roomNumber);
 			refreshCheckOut();
-			GUI.showInfo(this, "Check-out completed. Room " + roomNumber + " is now vacant.");
+			GUI.showInfo(this, "Check-out completed. Room " + roomNumber + " is free again.");
 		}
 		catch (AppException e) {
 			GUI.showError(this, e);
 			refreshCheckOut();
 		}
-	}
-
-	private void reselect(String roomNumber) {
-		for (int i = 0; i < checkOutModel.getRowCount(); i++) {
-			if (roomNumber.equals(checkOutModel.getValueAt(i, 0))) {
-				checkOutTable.setRowSelectionInterval(i, i);
-				return;
-			}
-		}
-	}
-
-	// ----------------------------------------------------------------- helpers
-
-	private static DefaultTableModel readOnlyModel(Object[] columns) {
-		return new DefaultTableModel(columns, 0) {
-			public boolean isCellEditable(int row, int column) {
-				return false;
-			}
-		};
-	}
-
-	private static JScrollPane tableScroll(JTable table) {
-		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		table.setRowHeight(24);
-		JScrollPane scroll = new JScrollPane(table);
-		scroll.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createEmptyBorder(8, 8, 0, 8), scroll.getBorder()));
-		return scroll;
 	}
 }

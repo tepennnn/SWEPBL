@@ -8,11 +8,12 @@ import java.util.List;
 import app.AppException;
 import app.ManagerFactory;
 import domain.payment.Payment;
-import domain.payment.PaymentManager;
 import domain.payment.PaymentException;
-import domain.room.Room;
-import domain.room.RoomManager;
-import domain.room.RoomException;
+import domain.payment.PaymentManager;
+import domain.reservation.Reservation;
+import domain.reservation.ReservationException;
+import domain.reservation.ReservationManager;
+import domain.reservation.ReservationStatus;
 
 /**
  * Control class for Check-out Customer
@@ -21,23 +22,15 @@ import domain.room.RoomException;
 public class CheckOutRoomControl {
 
 	/**
-	 * Consumes the payment (if staff has not confirmed it yet) and clears the room.
+	 * Checks out the guest staying in the room, taking the payment first if staff has not
+	 * confirmed it yet.
 	 */
 	public void checkOut(String roomNumber) throws AppException {
 		try {
-			Room room = getOccupiedRoom(roomNumber);
-
-			//Consume payment
-			PaymentManager paymentManager = getPaymentManager();
-			Payment payment = paymentManager.getPayment(room.getStayingDate(), roomNumber);
-			if (payment == null || !Payment.PAYMENT_STATUS_CONSUME.equals(payment.getStatus())) {
-				paymentManager.consumePayment(room.getStayingDate(), roomNumber);
-			}
-
-			//Clear room
-			getRoomManager().removeCustomer(roomNumber);
+			Reservation reservation = getReservationManager().getCheckedInReservation(roomNumber);
+			payAndCheckOut(reservation);
 		}
-		catch (RoomException e) {
+		catch (ReservationException e) {
 			throw wrap("Failed to check-out", e, e.getDetailMessages());
 		}
 		catch (PaymentException e) {
@@ -46,55 +39,72 @@ public class CheckOutRoomControl {
 	}
 
 	/**
-	 * Staff confirms the customer has paid for the stay in this room.
+	 * The customer pays (payment always succeeds) and checks out of their own reservation.
 	 */
-	public void confirmPayment(String roomNumber) throws AppException {
+	public void customerCheckOut(String reservationNumber, String customerId) throws AppException {
 		try {
-			Room room = getOccupiedRoom(roomNumber);
-			getPaymentManager().consumePayment(room.getStayingDate(), roomNumber);
+			Reservation reservation = getReservationManager().getCustomerReservation(
+					reservationNumber, customerId);
+			payAndCheckOut(reservation);
 		}
-		catch (RoomException e) {
-			throw wrap("Failed to confirm payment", e, e.getDetailMessages());
+		catch (ReservationException e) {
+			throw wrap("Failed to check-out", e, e.getDetailMessages());
+		}
+		catch (PaymentException e) {
+			throw wrap("Failed to check-out", e, e.getDetailMessages());
+		}
+	}
+
+	private void payAndCheckOut(Reservation reservation) throws ReservationException,
+			PaymentException {
+		ReservationManager reservationManager = getReservationManager();
+		reservationManager.requireStatusChange(reservation, ReservationStatus.CHECKED_OUT);
+
+		//Consume payment
+		PaymentManager paymentManager = getPaymentManager();
+		String reservationNumber = reservation.getReservationNumber();
+		Payment payment = paymentManager.getPayment(reservationNumber);
+		if (payment == null || !payment.isPaid()) {
+			paymentManager.confirmPayment(reservationNumber);
+		}
+
+		reservationManager.changeStatus(reservation, ReservationStatus.CHECKED_OUT);
+	}
+
+	/**
+	 * Staff confirms the customer has paid for the stay.
+	 */
+	public void confirmPayment(String reservationNumber) throws AppException {
+		try {
+			getPaymentManager().confirmPayment(reservationNumber);
 		}
 		catch (PaymentException e) {
 			throw wrap("Failed to confirm payment", e, e.getDetailMessages());
 		}
 	}
 
-	public List getOccupiedRooms() throws AppException {
+	/**
+	 * Guests currently staying, earliest check-in first
+	 */
+	public List<Reservation> getCheckedInReservations() throws AppException {
 		try {
-			return getRoomManager().getOccupiedRooms();
+			return getReservationManager().getReservationsByStatus(ReservationStatus.CHECKED_IN);
 		}
-		catch (RoomException e) {
-			throw wrap("Failed to load rooms", e, e.getDetailMessages());
+		catch (ReservationException e) {
+			throw wrap("Failed to load reservations", e, e.getDetailMessages());
 		}
 	}
 
 	/**
-	 * Payment for the current stay in the room, or null if none was recorded
+	 * Payment of the reservation, or null if it is not checked in yet
 	 */
-	public Payment getPayment(Room room) throws AppException {
+	public Payment getPayment(String reservationNumber) throws AppException {
 		try {
-			return getPaymentManager().getPayment(room.getStayingDate(), room.getRoomNumber());
+			return getPaymentManager().getPayment(reservationNumber);
 		}
 		catch (PaymentException e) {
 			throw wrap("Failed to load payment", e, e.getDetailMessages());
 		}
-	}
-
-	private Room getOccupiedRoom(String roomNumber) throws RoomException {
-		Room room = getRoomManager().getRoom(roomNumber);
-		if (room == null) {
-			RoomException exception = new RoomException(RoomException.CODE_ROOM_NOT_FOUND);
-			exception.getDetailMessages().add("room_number[" + roomNumber + "]");
-			throw exception;
-		}
-		if (room.getStayingDate() == null) {
-			RoomException exception = new RoomException(RoomException.CODE_ROOM_NOT_FULL);
-			exception.getDetailMessages().add("room_number[" + roomNumber + "]");
-			throw exception;
-		}
-		return room;
 	}
 
 	private AppException wrap(String message, Exception cause, List details) {
@@ -104,8 +114,8 @@ public class CheckOutRoomControl {
 		return exception;
 	}
 
-	private RoomManager getRoomManager() {
-		return ManagerFactory.getInstance().getRoomManager();
+	private ReservationManager getReservationManager() {
+		return ManagerFactory.getInstance().getReservationManager();
 	}
 
 	private PaymentManager getPaymentManager() {

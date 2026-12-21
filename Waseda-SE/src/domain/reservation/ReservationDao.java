@@ -3,11 +3,12 @@
  */
 package domain.reservation;
 
+import java.util.Date;
 import java.util.List;
 
 /**
  * Interface for accessing to Reservation Data Object<br>
- * 
+ *
  */
 public interface ReservationDao {
 
@@ -18,7 +19,21 @@ public interface ReservationDao {
 
 	public abstract void createReservation(Reservation reservation) throws ReservationException;
 
-	public abstract List getReservationsByCustomer(String customerId) throws ReservationException;
+	public abstract List<Reservation> getReservationsByCustomer(String customerId)
+			throws ReservationException;
 
-	public abstract List getReservationsByStatus(String status) throws ReservationException;
+	public abstract List<Reservation> getReservationsByStatus(ReservationStatus status)
+			throws ReservationException;
+
+	/**
+	 * Reservations of the room in the given status, earliest check-in first
+	 */
+	public abstract List<Reservation> getReservationsByRoom(String roomNumber,
+			ReservationStatus status) throws ReservationException;
+
+	/**
+	 * Reservations in any status whose stay overlaps the nights from checkIn to checkOut
+	 */
+	public abstract List<Reservation> getReservationsOverlapping(Date checkIn, Date checkOut)
+			throws ReservationException;
 }

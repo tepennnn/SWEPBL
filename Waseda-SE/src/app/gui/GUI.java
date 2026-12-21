@@ -3,16 +3,21 @@ package app.gui;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.util.Date;
+import java.util.Locale;
 
+import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.table.DefaultTableModel;
 
-import util.DateUtil;
 import app.AppException;
+import domain.Db;
 import domain.DbSchema;
 import domain.user.User;
 
@@ -43,7 +48,7 @@ public class GUI {
 		root.add(loginPanel, CARD_LOGIN);
 		frame.setContentPane(root);
 		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		frame.setMinimumSize(new Dimension(720, 480));
+		frame.setMinimumSize(new Dimension(900, 520));
 		frame.setLocationRelativeTo(null);
 	}
 
@@ -79,8 +84,11 @@ public class GUI {
 	}
 
 	static void showError(Component parent, AppException e) {
-		JOptionPane.showMessageDialog(parent, e.getFormattedDetailMessages("\n"), "Error",
-				JOptionPane.ERROR_MESSAGE);
+		showError(parent, e.getFormattedDetailMessages("\n"));
+	}
+
+	static void showError(Component parent, String message) {
+		JOptionPane.showMessageDialog(parent, message, "Error", JOptionPane.ERROR_MESSAGE);
 	}
 
 	static void showInfo(Component parent, String message) {
@@ -92,38 +100,49 @@ public class GUI {
 	}
 
 	/**
-	 * Asks for a yyyy/MM/dd date that is today or later. Returns null if cancelled or invalid
-	 * (an error is shown for invalid input).
+	 * 36000 -> "36,000"
 	 */
-	static Date askFutureDate(Component parent, String message, Date initial) {
-		String input = (String) JOptionPane.showInputDialog(parent, message + " (yyyy/mm/dd)",
-				"Staying date", JOptionPane.QUESTION_MESSAGE, null, null,
-				DateUtil.convertToString(initial != null ? initial : new Date()));
-		if (input == null) {
-			return null;
+	static String yen(int amount) {
+		return String.format(Locale.US, "%,d", amount);
+	}
+
+	static DefaultTableModel readOnlyModel(Object[] columns) {
+		return new DefaultTableModel(columns, 0) {
+			public boolean isCellEditable(int row, int column) {
+				return false;
+			}
+		};
+	}
+
+	static void columnWidths(JTable table, int... widths) {
+		for (int i = 0; i < widths.length; i++) {
+			table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
 		}
-		Date date = DateUtil.convertToDate(input.trim());
-		if (date == null) {
-			JOptionPane.showMessageDialog(parent, "Invalid date: " + input, "Error",
-					JOptionPane.ERROR_MESSAGE);
-			return null;
-		}
-		if (date.before(DateUtil.getMidnightDate(new Date()))) {
-			JOptionPane.showMessageDialog(parent, "The staying date cannot be in the past.",
-					"Error", JOptionPane.ERROR_MESSAGE);
-			return null;
-		}
-		return date;
+	}
+
+	static JScrollPane tableScroll(JTable table) {
+		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		table.setRowHeight(24);
+		table.getTableHeader().setReorderingAllowed(false);
+		JScrollPane scroll = new JScrollPane(table);
+		scroll.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createEmptyBorder(8, 8, 0, 8), scroll.getBorder()));
+		return scroll;
 	}
 
 	public static void main(String[] args) {
 		try {
 			DbSchema.ensure();
 		}
+		catch (DbSchema.OutdatedSchemaException e) {
+			JOptionPane.showMessageDialog(null, e.getMessage(), "Database needs to be recreated",
+					JOptionPane.ERROR_MESSAGE);
+			System.exit(1);
+		}
 		catch (Exception e) {
-			JOptionPane.showMessageDialog(null,
-					"Could not connect to the database.\nStart the HSQLDB server (dev_program_DB/mydb/runServer.bat) first.\n\n"
-							+ e.getMessage(), "Database error", JOptionPane.ERROR_MESSAGE);
+			JOptionPane.showMessageDialog(null, "Could not connect to the database (" + Db.getUrl()
+					+ ").\nStart the HSQLDB server (dev_program_DB/mydb/runServer.bat) first.\n\n"
+					+ e.getMessage(), "Database error", JOptionPane.ERROR_MESSAGE);
 			System.exit(1);
 		}
 		SwingUtilities.invokeLater(new Runnable() {

@@ -8,33 +8,25 @@ import java.util.List;
 
 /**
  * Exception specific to room
- * 
+ *
  */
 public class RoomException extends Exception {
 
 	private List detailMessages = new ArrayList();
 
-	public static final int CODE_AVAILABLE_QTY_OUT_OF_BOUNDS = 1;
+	public static final int CODE_EMPTYROOM_NOT_FOUND = 1;
 
-	public static final int CODE_EMPTYROOM_NOT_FOUND = 2;
+	public static final int CODE_ROOM_NOT_FOUND = 2;
 
-	public static final int CODE_ROOM_NOT_FOUND = 3;
+	public static final int CODE_DB_EXEC_QUERY_ERROR = 3;
 
-	public static final int CODE_ROOM_NOT_FULL = 4;
+	public static final int CODE_DB_CONNECT_ERROR = 4;
 
-	public static final int CODE_DB_EXEC_QUERY_ERROR = 5;
-
-	public static final int CODE_DB_CONNECT_ERROR = 6;
-
-	public static final int CODE_DB_CLOSE_ERROR = 7;
-
-	private static final String MESSAGE_AVAILABLE_QTY_OUT_OF_BOUNDS = "Failed to update number of available rooms due invalied date specified";
+	public static final int CODE_DB_CLOSE_ERROR = 5;
 
 	private static final String MESSAGE_EMPTYROOM_NOT_FOUND = "No available rooms";
 
 	private static final String MESSAGE_ROOM_NOT_FOUND = "Corresponding room not found";
-
-	private static final String MESSAGE_ROOM_NOT_FULL = "Corresponding room already available";
 
 	private static final String MESSAGE_DB_EXEC_QUERY_ERROR = "DB execution query error";
 
@@ -61,17 +53,11 @@ public class RoomException extends Exception {
 	public String getMessage() {
 		String result = null;
 		switch (code) {
-			case CODE_AVAILABLE_QTY_OUT_OF_BOUNDS:
-				result = MESSAGE_AVAILABLE_QTY_OUT_OF_BOUNDS;
-				break;
 			case CODE_EMPTYROOM_NOT_FOUND:
 				result = MESSAGE_EMPTYROOM_NOT_FOUND;
 				break;
 			case CODE_ROOM_NOT_FOUND:
 				result = MESSAGE_ROOM_NOT_FOUND;
-				break;
-			case CODE_ROOM_NOT_FULL:
-				result = MESSAGE_ROOM_NOT_FULL;
 				break;
 			case CODE_DB_EXEC_QUERY_ERROR:
 				result = MESSAGE_DB_EXEC_QUERY_ERROR;

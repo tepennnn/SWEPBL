@@ -7,12 +7,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import domain.room.RoomType;
 import domain.user.UserManager;
 
 /**
- * Brings an existing mydb up to the schema the GUI needs, so the database does not have to be
- * recreated: adds CUSTOMER / STAFF tables and RESERVATION.CUSTOMERID if they are missing, and
- * seeds one demo account of each kind while a table has no accounts.
+ * Checks the database on start-up and fills in what the app needs: CUSTOMER / STAFF tables if
+ * missing, one demo account of each kind while a table has no accounts, and the rooms of every
+ * RoomType while ROOM is empty. A database with the old single-night tables is refused.
  */
 public class DbSchema {
 
@@ -24,9 +25,39 @@ public class DbSchema {
 
 	public static final String DEMO_STAFF_PASSWORD = "staff123";
 
-	public static void ensure() throws SQLException {
+	/**
+	 * One column per table that only the current schema has
+	 */
+	private static final String[][] REQUIRED_COLUMNS = { { "ROOM", "CAPACITY" },
+			{ "RESERVATION", "CHECKINDATE" }, { "PAYMENT", "RESERVATIONNUMBER" } };
+
+	/**
+	 * The database was created for an older version of the app (or not set up at all)
+	 */
+	public static class OutdatedSchemaException extends Exception {
+
+		OutdatedSchemaException(String table, String column) {
+			super("The database tables are from an older version of the app\n(" + table + "."
+					+ column + " is missing).\n\n"
+					+ "To recreate them, with the database server running:\n"
+					+ "  1. Start dev_program_DB/mydb/runManager.bat\n"
+					+ "  2. File > Open Script... and choose dev_program_DB/mydb/setup.sql\n"
+					+ "  3. Press Execute, then start the app again.\n\n"
+					+ "This deletes all reservations and accounts.\n"
+					+ "The demo accounts (guest, staff) are created again on start.");
+		}
+	}
+
+	public static void ensure() throws SQLException, OutdatedSchemaException {
 		Connection connection = Db.getConnection();
 		try {
+			for (int i = 0; i < REQUIRED_COLUMNS.length; i++) {
+				String table = REQUIRED_COLUMNS[i][0];
+				String column = REQUIRED_COLUMNS[i][1];
+				if (!columnExists(connection, table, column)) {
+					throw new OutdatedSchemaException(table, column);
+				}
+			}
 			if (!tableExists(connection, "CUSTOMER")) {
 				createUserTable(connection, "CUSTOMER");
 			}
@@ -39,12 +70,41 @@ public class DbSchema {
 			if (isEmpty(connection, "STAFF")) {
 				seed(connection, "STAFF", DEMO_STAFF, DEMO_STAFF_PASSWORD, "Front Desk");
 			}
-			if (!columnExists(connection, "RESERVATION", "CUSTOMERID")) {
-				execute(connection, "ALTER TABLE RESERVATION ADD COLUMN CUSTOMERID VARCHAR(50)");
+			if (isEmpty(connection, "ROOM")) {
+				insertRooms(connection);
 			}
 		}
 		finally {
 			connection.close();
+		}
+	}
+
+	/**
+	 * Inserts all rooms in one transaction, so ROOM is either complete or still empty
+	 */
+	private static void insertRooms(Connection connection) throws SQLException {
+		PreparedStatement statement = connection.prepareStatement(
+				"INSERT INTO ROOM (ROOMNUMBER, CAPACITY, PRICE) VALUES (?, ?, ?)");
+		connection.setAutoCommit(false);
+		try {
+			for (RoomType type : RoomType.values()) {
+				for (int number = type.getFirstRoomNumber(); number <= type.getLastRoomNumber(); number++) {
+					statement.setString(1, String.valueOf(number));
+					statement.setInt(2, type.getCapacity());
+					statement.setInt(3, type.getPricePerNight());
+					statement.addBatch();
+				}
+			}
+			statement.executeBatch();
+			connection.commit();
+		}
+		catch (SQLException e) {
+			connection.rollback();
+			throw e;
+		}
+		finally {
+			connection.setAutoCommit(true);
+			statement.close();
 		}
 	}
 

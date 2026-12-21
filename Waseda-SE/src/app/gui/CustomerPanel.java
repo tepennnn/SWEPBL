@@ -2,30 +2,28 @@ package app.gui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
+import java.util.ArrayList;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
 import javax.swing.table.DefaultTableModel;
 
 import util.DateUtil;
 import app.AppException;
+import app.checkout.CheckOutRoomControl;
+import app.reservation.Quote;
 import app.reservation.ReserveRoomControl;
 import domain.reservation.Reservation;
+import domain.reservation.ReservationStatus;
+import domain.room.Room;
 import domain.user.User;
 
 /**
- * Customer screen: view own reservations, book a new night, change the date or cancel
+ * Customer screen: own reservations; book, edit, cancel, and pay + check out
  */
 class CustomerPanel extends JPanel {
 
@@ -33,79 +31,69 @@ class CustomerPanel extends JPanel {
 
 	private final ReserveRoomControl reserveRoomControl = new ReserveRoomControl();
 
-	private final DefaultTableModel model = new DefaultTableModel(new Object[] {
-			"Reservation number", "Staying date", "Status" }, 0) {
-		public boolean isCellEditable(int row, int column) {
-			return false;
-		}
-	};
+	private final CheckOutRoomControl checkOutRoomControl = new CheckOutRoomControl();
+
+	private final DefaultTableModel model = GUI.readOnlyModel(new Object[] { "Reservation no.",
+			"Room", "Check-in", "Check-out", "Nights", "Guests", "Total (yen)", "Status" });
 
 	private final JTable table = new JTable(model);
 
-	private final JButton changeButton = new JButton("Change date");
+	/** Reservation shown in each table row */
+	private final List<Reservation> rows = new ArrayList<Reservation>();
 
-	private final JButton cancelButton = new JButton("Cancel reservation");
+	private final JButton editButton = new JButton("Edit");
+
+	private final JButton cancelButton = new JButton("Cancel booking");
+
+	private final JButton checkOutButton = new JButton("Check out & pay");
 
 	CustomerPanel(GUI gui, User user) {
 		super(new BorderLayout());
 		this.user = user;
 		add(new HeaderBar(gui, user, "My reservations"), BorderLayout.NORTH);
-
-		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		table.setRowHeight(24);
-		JScrollPane scroll = new JScrollPane(table);
-		scroll.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createEmptyBorder(0, 12, 0, 12), scroll.getBorder()));
-		add(scroll, BorderLayout.CENTER);
+		add(GUI.tableScroll(table), BorderLayout.CENTER);
+		GUI.columnWidths(table, 130, 50, 95, 95, 55, 55, 95, 95);
 
 		JButton bookButton = new JButton("Book a room");
 		JButton refreshButton = new JButton("Refresh");
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 		buttons.setBorder(BorderFactory.createEmptyBorder(4, 8, 8, 8));
 		buttons.add(refreshButton);
+		buttons.add(checkOutButton);
 		buttons.add(cancelButton);
-		buttons.add(changeButton);
+		buttons.add(editButton);
 		buttons.add(bookButton);
 		add(buttons, BorderLayout.SOUTH);
 
-		bookButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				book();
-			}
-		});
-		changeButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				changeDate();
-			}
-		});
-		cancelButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				cancel();
-			}
-		});
-		refreshButton.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				refresh();
-			}
-		});
-		table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-			public void valueChanged(ListSelectionEvent e) {
-				updateButtons();
-			}
-		});
+		bookButton.addActionListener(e -> openStayForm(null));
+		editButton.addActionListener(e -> openStayForm(selected()));
+		cancelButton.addActionListener(e -> cancel());
+		checkOutButton.addActionListener(e -> checkOut());
+		refreshButton.addActionListener(e -> refresh(null));
+		table.getSelectionModel().addListSelectionListener(e -> updateButtons());
 
-		refresh();
+		refresh(null);
 	}
 
-	private void refresh() {
+	/**
+	 * Reloads the table and selects the reservation with the given number, if any
+	 */
+	private void refresh(String selectNumber) {
 		model.setRowCount(0);
+		rows.clear();
 		try {
-			List reservations = reserveRoomControl.getCustomerReservations(user.getUsername());
-			for (Iterator it = reservations.iterator(); it.hasNext();) {
-				Reservation reservation = (Reservation) it.next();
+			for (Reservation reservation : reserveRoomControl.getCustomerReservations(user.getUsername())) {
+				int total = reserveRoomControl.getTotalPrice(reservation);
+				rows.add(reservation);
 				model.addRow(new Object[] { reservation.getReservationNumber(),
-						DateUtil.convertToString(reservation.getStayingDate()),
-						statusLabel(reservation.getStatus()) });
+						reservation.getRoomNumber(),
+						DateUtil.convertToString(reservation.getCheckInDate()),
+						DateUtil.convertToString(reservation.getCheckOutDate()),
+						reservation.nights(), reservation.getGuests(), GUI.yen(total),
+						reservation.getStatus().getLabel() });
+				if (reservation.getReservationNumber().equals(selectNumber)) {
+					table.setRowSelectionInterval(rows.size() - 1, rows.size() - 1);
+				}
 			}
 		}
 		catch (AppException e) {
@@ -114,78 +102,127 @@ class CustomerPanel extends JPanel {
 		updateButtons();
 	}
 
-	static String statusLabel(String status) {
-		if (Reservation.RESERVATION_STATUS_CREATE.equals(status)) {
-			return "Booked";
-		}
-		if (Reservation.RESERVATION_STATUS_CONSUME.equals(status)) {
-			return "Checked in";
-		}
-		if (Reservation.RESERVATION_STATUS_CANCEL.equals(status)) {
-			return "Cancelled";
-		}
-		return status;
+	private Reservation selected() {
+		int row = table.getSelectedRow();
+		return row >= 0 ? rows.get(row) : null;
 	}
 
 	private void updateButtons() {
-		int row = table.getSelectedRow();
-		boolean editable = row >= 0 && "Booked".equals(model.getValueAt(row, 2));
-		changeButton.setEnabled(editable);
-		cancelButton.setEnabled(editable);
+		Reservation reservation = selected();
+		ReservationStatus status = reservation != null ? reservation.getStatus() : null;
+		editButton.setEnabled(status != null && status.isEditable());
+		cancelButton.setEnabled(status != null && status.canMoveTo(ReservationStatus.CANCELLED));
+		checkOutButton.setEnabled(status != null
+				&& status.canMoveTo(ReservationStatus.CHECKED_OUT));
 	}
 
-	private void book() {
-		Date date = GUI.askFutureDate(this, "Arrival date for a one-night stay", null);
-		if (date == null) {
-			return;
+	/**
+	 * Books a new stay (editing == null) or changes an existing one. The form opens again with
+	 * the same input after an error, until the user books or cancels.
+	 */
+	private void openStayForm(Reservation editing) {
+		StayForm form;
+		String title;
+		if (editing == null) {
+			Date today = DateUtil.today();
+			form = new StayForm(today, DateUtil.addDays(today, 1), 1);
+			title = "Book a room";
 		}
-		try {
-			String number = reserveRoomControl.makeReservation(date, user.getUsername());
-			refresh();
-			GUI.showInfo(this, "Reservation completed for " + DateUtil.convertToString(date)
-					+ ".\nReservation number: " + number);
+		else {
+			form = new StayForm(editing.getCheckInDate(), editing.getCheckOutDate(),
+					editing.getGuests());
+			title = "Edit reservation " + editing.getReservationNumber();
 		}
-		catch (AppException e) {
-			GUI.showError(this, e);
+		String editingNumber = editing != null ? editing.getReservationNumber() : null;
+
+		while (form.showDialog(this, title)) {
+			Date checkIn = form.getCheckInDate();
+			Date checkOut = form.getCheckOutDate();
+			if (checkIn == null || checkOut == null) {
+				GUI.showError(this, "Enter both dates as yyyy/mm/dd, for example "
+						+ DateUtil.convertToString(DateUtil.today()) + ".");
+				continue;
+			}
+			int guests = form.getGuests();
+			try {
+				Quote quote = reserveRoomControl.quote(checkIn, checkOut, guests, editingNumber);
+				String question = editing == null ? "Book?" : "Change reservation "
+						+ editingNumber + " to this?";
+				if (!GUI.confirm(this, describe(quote) + "\n" + question)) {
+					continue;
+				}
+				Reservation saved = editing == null ? reserveRoomControl.makeReservation(
+						user.getUsername(), checkIn, checkOut, guests) : reserveRoomControl
+						.changeReservation(editingNumber, user.getUsername(), checkIn, checkOut,
+								guests);
+				refresh(saved.getReservationNumber());
+				GUI.showInfo(this, (editing == null ? "Booked." : "Reservation changed.")
+						+ "\nReservation number: " + saved.getReservationNumber() + "\nRoom "
+						+ saved.getRoomNumber() + ", " + DateUtil.convertToString(checkIn) + " - "
+						+ DateUtil.convertToString(checkOut) + ", "
+						+ GUI.yen(reserveRoomControl.getTotalPrice(saved)) + " yen");
+				return;
+			}
+			catch (AppException e) {
+				GUI.showError(this, e);
+			}
 		}
 	}
 
-	private void changeDate() {
-		int row = table.getSelectedRow();
-		if (row < 0) {
-			return;
-		}
-		String number = (String) model.getValueAt(row, 0);
-		Date current = DateUtil.convertToDate((String) model.getValueAt(row, 1));
-		Date date = GUI.askFutureDate(this, "New staying date for reservation " + number, current);
-		if (date == null) {
-			return;
-		}
-		try {
-			reserveRoomControl.changeReservation(number, user.getUsername(), date);
-			refresh();
-			GUI.showInfo(this, "Reservation " + number + " moved to " + DateUtil.convertToString(date) + ".");
-		}
-		catch (AppException e) {
-			GUI.showError(this, e);
-		}
+	/**
+	 * "Room 334 (2 persons), 3 nights x 12,000 = 36,000 yen."
+	 */
+	private static String describe(Quote quote) {
+		Room room = quote.getRoom();
+		return "Room " + room.getRoomNumber() + " (" + room.getCapacity()
+				+ (room.getCapacity() == 1 ? " person" : " persons") + "), " + quote.getNights()
+				+ (quote.getNights() == 1 ? " night" : " nights") + " x " + GUI.yen(room.getPrice())
+				+ " = " + GUI.yen(quote.getTotalPrice()) + " yen.";
 	}
 
 	private void cancel() {
-		int row = table.getSelectedRow();
-		if (row < 0) {
+		Reservation reservation = selected();
+		if (reservation == null) {
 			return;
 		}
-		String number = (String) model.getValueAt(row, 0);
-		if (!GUI.confirm(this, "Cancel reservation " + number + " on " + model.getValueAt(row, 1) + "?")) {
+		String number = reservation.getReservationNumber();
+		if (!GUI.confirm(this, "Cancel reservation " + number + " (room "
+				+ reservation.getRoomNumber() + ", "
+				+ DateUtil.convertToString(reservation.getCheckInDate()) + " - "
+				+ DateUtil.convertToString(reservation.getCheckOutDate()) + ")?")) {
 			return;
 		}
 		try {
 			reserveRoomControl.cancelReservation(number, user.getUsername());
-			refresh();
+			refresh(number);
 		}
 		catch (AppException e) {
 			GUI.showError(this, e);
+			refresh(number);
+		}
+	}
+
+	private void checkOut() {
+		int row = table.getSelectedRow();
+		if (row < 0) {
+			return;
+		}
+		Reservation reservation = rows.get(row);
+		String number = reservation.getReservationNumber();
+		String amount = (String) model.getValueAt(row, 6);
+		if (!GUI.confirm(this, "Pay " + amount + " yen for room " + reservation.getRoomNumber()
+				+ " and check out?")) {
+			return;
+		}
+		try {
+			checkOutRoomControl.customerCheckOut(number, user.getUsername());
+			refresh(number);
+			GUI.showInfo(this, "Paid " + amount + " yen. You have checked out of room "
+					+ reservation.getRoomNumber() + ".\nThank you for staying with us.");
+		}
+		catch (AppException e) {
+			GUI.showError(this, e);
+			refresh(number);
 		}
 	}
 }

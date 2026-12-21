@@ -4,49 +4,41 @@
 package domain.payment;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.Date;
 
-import util.DateUtil;
 import domain.Db;
 
 /**
  * DB SQL implementation of Payment Data Object interface<br>
- * 
+ *
  */
 public class PaymentSqlDao implements PaymentDao {
 
 	private static final String TABLE_NAME = "PAYMENT";
 
 	/**
-	 * @see domain.payment.PaymentDao#getPayment(java.util.Date, java.lang.String)
+	 * @see domain.payment.PaymentDao#getPayment(java.lang.String)
 	 */
-	public Payment getPayment(Date stayingDate, String roomNumber) throws PaymentException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
+	public Payment getPayment(String reservationNumber) throws PaymentException {
 		Connection connection = null;
-		Payment payment = null;
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT roomnumber, stayingdate, amount, status FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(" WHERE ROOMNUMBER= '");
-			sql.append(roomNumber);
-			sql.append("' AND stayingdate='");
-			sql.append(DateUtil.convertToString(stayingDate));
-			sql.append("';");
-			resultSet = statement.executeQuery(sql.toString());
-			if (resultSet.next() == true) {
-				payment = new Payment();
-				payment.setRoomNumber(roomNumber);
-				payment.setStayingDate(stayingDate);
-				payment.setAmount(Integer.parseInt(resultSet.getString("amount")));
-				payment.setStatus(resultSet.getString("status"));
+			statement = connection.prepareStatement("SELECT RESERVATIONNUMBER, AMOUNT, STATUS FROM "
+					+ TABLE_NAME + " WHERE RESERVATIONNUMBER = ?");
+			statement.setString(1, reservationNumber);
+			resultSet = statement.executeQuery();
+			if (!resultSet.next()) {
+				return null;
 			}
+			Payment payment = new Payment();
+			payment.setReservationNumber(resultSet.getString("RESERVATIONNUMBER"));
+			payment.setAmount(resultSet.getInt("AMOUNT"));
+			payment.setStatus(resultSet.getString("STATUS"));
+			return payment;
 		}
 		catch (SQLException e) {
 			PaymentException exception = new PaymentException(
@@ -57,31 +49,22 @@ public class PaymentSqlDao implements PaymentDao {
 		finally {
 			close(resultSet, statement, connection);
 		}
-		return payment;
 	}
 
 	/**
 	 * @see domain.payment.PaymentDao#updatePayment(domain.payment.Payment)
 	 */
 	public void updatePayment(Payment payment) throws PaymentException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
 		Connection connection = null;
+		PreparedStatement statement = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("UPDATE ");
-			sql.append(TABLE_NAME);
-			sql.append(" SET status = '");
-			sql.append(payment.getStatus());
-			sql.append("' WHERE roomnumber='");
-			sql.append(payment.getRoomNumber());
-			sql.append("' AND stayingdate='");
-			sql.append(DateUtil.convertToString(payment.getStayingDate()));
-			sql.append("';");
-
-			resultSet = statement.executeQuery(sql.toString());
+			statement = connection.prepareStatement("UPDATE " + TABLE_NAME
+					+ " SET AMOUNT = ?, STATUS = ? WHERE RESERVATIONNUMBER = ?");
+			statement.setInt(1, payment.getAmount());
+			statement.setString(2, payment.getStatus());
+			statement.setString(3, payment.getReservationNumber());
+			statement.executeUpdate();
 		}
 		catch (SQLException e) {
 			PaymentException exception = new PaymentException(
@@ -90,7 +73,7 @@ public class PaymentSqlDao implements PaymentDao {
 			throw exception;
 		}
 		finally {
-			close(resultSet, statement, connection);
+			close(null, statement, connection);
 		}
 	}
 
@@ -98,26 +81,16 @@ public class PaymentSqlDao implements PaymentDao {
 	 * @see domain.payment.PaymentDao#createPayment(domain.payment.Payment)
 	 */
 	public void createPayment(Payment payment) throws PaymentException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
 		Connection connection = null;
+		PreparedStatement statement = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("INSERT INTO ");
-			sql.append(TABLE_NAME);
-			sql.append(" (roomnumber, stayingDate, amount, status) values ('");
-			sql.append(payment.getRoomNumber());
-			sql.append("', '");
-			sql.append(DateUtil.convertToString(payment.getStayingDate()));
-			sql.append("', '");
-			sql.append(payment.getAmount());
-			sql.append("', '");
-			sql.append(payment.getStatus());
-			sql.append("');");
-
-			resultSet = statement.executeQuery(sql.toString());
+			statement = connection.prepareStatement("INSERT INTO " + TABLE_NAME
+					+ " (RESERVATIONNUMBER, AMOUNT, STATUS) VALUES (?, ?, ?)");
+			statement.setString(1, payment.getReservationNumber());
+			statement.setInt(2, payment.getAmount());
+			statement.setString(3, payment.getStatus());
+			statement.executeUpdate();
 		}
 		catch (SQLException e) {
 			PaymentException exception = new PaymentException(
@@ -126,29 +99,20 @@ public class PaymentSqlDao implements PaymentDao {
 			throw exception;
 		}
 		finally {
-			close(resultSet, statement, connection);
+			close(null, statement, connection);
 		}
 	}
 
-	/**
-	 * データベースコネクションを取得します。<br>
-	 * 
-	 * @return コネクション
-	 * @throws PaymentException
-	 *            データベースコネクション取得が失敗した場合に発生します。
-	 */
 	private Connection getConnection() throws PaymentException {
-		Connection connection = null;
 		try {
-			connection = Db.getConnection();
+			return Db.getConnection();
 		}
-		catch (Exception e) {
+		catch (SQLException e) {
 			throw new PaymentException(PaymentException.CODE_DB_CONNECT_ERROR, e);
 		}
-		return connection;
 	}
 
-	private void close(ResultSet resultSet, Statement statement, Connection connection)
+	private void close(ResultSet resultSet, PreparedStatement statement, Connection connection)
 			throws PaymentException {
 		try {
 			if (resultSet != null) {
