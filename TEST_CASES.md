@@ -11,7 +11,7 @@ Booking rules only (Java 11 or later): run `hrs.BookingRulesTest` in Eclipse, fr
 
 Everything (also needs Node 22, a JDK on the PATH and Google Chrome):
 
-    cd web
+    cd frontend
     npm install
     npm test
 
@@ -72,7 +72,7 @@ In `Waseda-SE/test/hrs/BookingRulesTest.java`.
 
 ## Web API
 
-In `web/tests/api.test.mjs`.
+In `frontend/tests/api.test.mjs`.
 
 | ID | Situation and action | Expected result |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ In `web/tests/api.test.mjs`.
 
 ## Pages in the browser
 
-In `web/tests/browser.test.mjs`. One walkthrough in Google Chrome, where each step continues from the last.
+In `frontend/tests/browser.test.mjs`. One walkthrough in Google Chrome, where each step continues from the last.
 
 | ID | Step | Expected result |
 | --- | --- | --- |

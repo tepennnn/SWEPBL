@@ -3,7 +3,7 @@ package hrs;
 import app.web.WebServer;
 
 /**
- * The web server on a test database; the tests in web/tests start it
+ * The web server on a test database; the tests in frontend/tests start it
  */
 public class TestServer {
 
