@@ -1,24 +1,17 @@
 package domain.user;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import domain.Db;
 
 /**
  * DB SQL implementation of User Data Object interface<br>
  * Uses PreparedStatement because username/password come straight from the login form.
  */
 public class UserSqlDao implements UserDao {
-
-	private static final String ID = "sa";
-
-	private static final String PASSWORD = "";
-
-	private static final String DRIVER_NAME = "org.hsqldb.jdbcDriver";
-
-	private static final String URL = "jdbc:hsqldb:hsql://localhost;shutdown=true";
 
 	public static final String CUSTOMER_TABLE = "CUSTOMER";
 
@@ -82,8 +75,7 @@ public class UserSqlDao implements UserDao {
 
 	private Connection getConnection() throws UserException {
 		try {
-			Class.forName(DRIVER_NAME);
-			return DriverManager.getConnection(URL, ID, PASSWORD);
+			return Db.getConnection();
 		}
 		catch (Exception e) {
 			throw new UserException(UserException.CODE_DB_CONNECT_ERROR, e);

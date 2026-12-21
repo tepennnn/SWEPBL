@@ -4,27 +4,19 @@
 package domain.payment;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Date;
 
 import util.DateUtil;
+import domain.Db;
 
 /**
  * DB SQL implementation of Payment Data Object interface<br>
  * 
  */
 public class PaymentSqlDao implements PaymentDao {
-
-	private static final String ID = "sa";
-
-	private static final String PASSWORD = "";
-
-	private static final String DRIVER_NAME = "org.hsqldb.jdbcDriver";
-
-	private static final String URL = "jdbc:hsqldb:hsql://localhost;shutdown=true";
 
 	private static final String TABLE_NAME = "PAYMENT";
 
@@ -148,8 +140,7 @@ public class PaymentSqlDao implements PaymentDao {
 	private Connection getConnection() throws PaymentException {
 		Connection connection = null;
 		try {
-			Class.forName(DRIVER_NAME);
-			connection = DriverManager.getConnection(URL, ID, PASSWORD);
+			connection = Db.getConnection();
 		}
 		catch (Exception e) {
 			throw new PaymentException(PaymentException.CODE_DB_CONNECT_ERROR, e);

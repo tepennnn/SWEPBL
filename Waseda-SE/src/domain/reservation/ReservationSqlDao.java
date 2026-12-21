@@ -4,7 +4,6 @@
 package domain.reservation;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,20 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import util.DateUtil;
+import domain.Db;
 
 /**
  * DB SQL implementation of Reservation Data Object interface<br>
  *
  */
 public class ReservationSqlDao implements ReservationDao {
-
-	private static final String ID = "sa";
-
-	private static final String PASSWORD = "";
-
-	private static final String DRIVER_NAME = "org.hsqldb.jdbcDriver";
-
-	private static final String URL = "jdbc:hsqldb:hsql://localhost;shutdown=true";
 
 	private static final String TABLE_NAME = "RESERVATION";
 
@@ -146,8 +138,7 @@ public class ReservationSqlDao implements ReservationDao {
 	private Connection getConnection() throws ReservationException {
 		Connection connection = null;
 		try {
-			Class.forName(DRIVER_NAME);
-			connection = DriverManager.getConnection(URL, ID, PASSWORD);
+			connection = Db.getConnection();
 		}
 		catch (Exception e) {
 			throw new ReservationException(ReservationException.CODE_DB_CONNECT_ERROR, e);

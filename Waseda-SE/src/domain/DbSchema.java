@@ -2,7 +2,6 @@ package domain;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,8 +16,6 @@ import domain.user.UserManager;
  */
 public class DbSchema {
 
-	private static final String URL = "jdbc:hsqldb:hsql://localhost;shutdown=true";
-
 	public static final String DEMO_CUSTOMER = "guest";
 
 	public static final String DEMO_CUSTOMER_PASSWORD = "guest123";
@@ -27,9 +24,8 @@ public class DbSchema {
 
 	public static final String DEMO_STAFF_PASSWORD = "staff123";
 
-	public static void ensure() throws SQLException, ClassNotFoundException {
-		Class.forName("org.hsqldb.jdbcDriver");
-		Connection connection = DriverManager.getConnection(URL, "sa", "");
+	public static void ensure() throws SQLException {
+		Connection connection = Db.getConnection();
 		try {
 			if (!tableExists(connection, "CUSTOMER")) {
 				createUserTable(connection, "CUSTOMER");

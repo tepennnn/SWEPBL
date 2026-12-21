@@ -4,7 +4,6 @@
 package domain.room;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -12,20 +11,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import util.DateUtil;
+import domain.Db;
 
 /**
  * DB SQL implementation of Room Data Object interface<br>
  * 
  */
 public class RoomSqlDao implements RoomDao {
-
-	private static final String ID = "sa";
-
-	private static final String PASSWORD = "";
-
-	private static final String DRIVER_NAME = "org.hsqldb.jdbcDriver";
-
-	private static final String URL = "jdbc:hsqldb:hsql://localhost;shutdown=true";
 
 	private static final String TABLE_NAME = "ROOM";
 
@@ -205,8 +197,7 @@ public class RoomSqlDao implements RoomDao {
 	private Connection getConnection() throws RoomException {
 		Connection connection = null;
 		try {
-			Class.forName(DRIVER_NAME);
-			connection = DriverManager.getConnection(URL, ID, PASSWORD);
+			connection = Db.getConnection();
 		}
 		catch (Exception e) {
 			throw new RoomException(RoomException.CODE_DB_CONNECT_ERROR, e);
