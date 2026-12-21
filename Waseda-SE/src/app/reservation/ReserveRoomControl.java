@@ -79,9 +79,12 @@ public class ReserveRoomControl {
 	 * Price of the whole stay in the reservation's room
 	 */
 	public int getTotalPrice(Reservation reservation) throws AppException {
+		return getRoom(reservation).priceFor(reservation.nights());
+	}
+
+	public Room getRoom(Reservation reservation) throws AppException {
 		try {
-			return getRoomManager().getRoom(reservation.getRoomNumber()).priceFor(
-					reservation.nights());
+			return getRoomManager().getRoom(reservation.getRoomNumber());
 		}
 		catch (RoomException e) {
 			throw wrap("Failed to load room", e, e.getDetailMessages());
