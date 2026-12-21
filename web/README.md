@@ -11,6 +11,10 @@ React pages (this folder) on top of a JSON API in `Waseda-SE/src/app/web`.
 
 Demo accounts: `guest` / `guest123` (customer), `staff` / `staff123` (hotel staff).
 
+## Run the tests
+
+See `TEST_CASES.md` in the top folder.
+
 ## Change the pages (Node 22)
 
 With the app running as above:
