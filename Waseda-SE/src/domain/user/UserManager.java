@@ -13,6 +13,12 @@ import domain.DaoFactory;
  */
 public class UserManager {
 
+	static final int MAX_USERNAME_LENGTH = 50;
+
+	static final int MAX_NAME_LENGTH = 100;
+
+	static final int MIN_PASSWORD_LENGTH = 4;
+
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	public User authenticate(String role, String username, String password) throws UserException {
@@ -27,6 +33,7 @@ public class UserManager {
 	}
 
 	public User registerCustomer(String username, String password, String name) throws UserException {
+		validateAccount(username, password, name);
 		UserDao userDao = getUserDao();
 		if (userDao.getUser(User.ROLE_CUSTOMER, username) != null) {
 			UserException exception = new UserException(UserException.CODE_USERNAME_TAKEN);
@@ -40,6 +47,19 @@ public class UserManager {
 		user.setRole(User.ROLE_CUSTOMER);
 		userDao.createUser(user);
 		return user;
+	}
+
+	private static void validateAccount(String username, String password, String name)
+			throws UserException {
+		if (username.trim().length() == 0 || username.length() > MAX_USERNAME_LENGTH) {
+			throw new UserException(UserException.CODE_INVALID_USERNAME);
+		}
+		if (name.length() > MAX_NAME_LENGTH) {
+			throw new UserException(UserException.CODE_INVALID_NAME);
+		}
+		if (password.length() < MIN_PASSWORD_LENGTH) {
+			throw new UserException(UserException.CODE_INVALID_PASSWORD);
+		}
 	}
 
 	public static String hashPassword(String password) {

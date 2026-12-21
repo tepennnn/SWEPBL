@@ -42,6 +42,19 @@ public class PaymentManager {
 	}
 
 	/**
+	 * Throws unless the payment of the reservation has been confirmed
+	 */
+	public void requirePaid(String reservationNumber) throws PaymentException {
+		Payment payment = getPayment(reservationNumber);
+		if (payment == null || !payment.isPaid()) {
+			PaymentException exception = new PaymentException(
+					PaymentException.CODE_PAYMENT_NOT_CONFIRMED);
+			exception.getDetailMessages().add("reservation_number[" + reservationNumber + "]");
+			throw exception;
+		}
+	}
+
+	/**
 	 * Payment of the reservation, or null before check-in
 	 */
 	public Payment getPayment(String reservationNumber) throws PaymentException {

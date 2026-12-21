@@ -24,6 +24,8 @@ public class PaymentException extends Exception {
 
 	public static final int CODE_DB_CLOSE_ERROR = 5;
 
+	public static final int CODE_PAYMENT_NOT_CONFIRMED = 6;
+
 	private static final String MESSAGE_PAYMENT_NOT_FOUND = "No applicable payment data was found.";
 
 	private static final String MESSAGE_PAYMENT_ALREADY_PAID = "The payment has already been confirmed.";
@@ -33,6 +35,8 @@ public class PaymentException extends Exception {
 	private static final String MESSAGE_DB_CONNECT_ERROR = "The system could not connect to the database.";
 
 	private static final String MESSAGE_DB_CLOSE_ERROR = "The system could not disconnect from the database.";
+
+	private static final String MESSAGE_PAYMENT_NOT_CONFIRMED = "Confirm the payment before checking out";
 
 	private int code;
 
@@ -67,6 +71,9 @@ public class PaymentException extends Exception {
 				break;
 			case CODE_DB_CLOSE_ERROR:
 				result = MESSAGE_DB_CLOSE_ERROR;
+				break;
+			case CODE_PAYMENT_NOT_CONFIRMED:
+				result = MESSAGE_PAYMENT_NOT_CONFIRMED;
 				break;
 			default:
 				result = "";

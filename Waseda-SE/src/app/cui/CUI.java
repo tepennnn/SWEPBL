@@ -14,6 +14,7 @@ import app.checkin.CheckInRoomForm;
 import app.checkout.CheckOutRoomForm;
 import app.reservation.ReserveRoomForm;
 import domain.DbSchema;
+import domain.payment.Payment;
 import domain.reservation.Reservation;
 
 /**
@@ -161,6 +162,20 @@ public class CUI {
 
 		CheckOutRoomForm checkoutRoomForm = new CheckOutRoomForm();
 		checkoutRoomForm.setRoomNumber(roomNumber);
+		Reservation stay = checkoutRoomForm.getStay();
+		Payment payment = checkoutRoomForm.getPayment(stay);
+		System.out.println("Stay is from " + DateUtil.convertToString(stay.getCheckInDate())
+				+ " to " + DateUtil.convertToString(stay.getCheckOutDate()) + ".");
+		if (payment != null && !payment.isPaid()) {
+			System.out.println("Has the guest paid " + payment.getAmount() + " yen? (y/n)");
+			System.out.print("> ");
+			String answer = reader.readLine();
+			if (answer == null || !answer.trim().equalsIgnoreCase("y")) {
+				System.out.println("Check-out has been cancelled. The room stays occupied.");
+				return;
+			}
+			checkoutRoomForm.confirmPayment(stay);
+		}
 		checkoutRoomForm.checkOut();
 		System.out.println("Check-out has been completed.");
 	}

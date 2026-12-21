@@ -26,12 +26,6 @@ import domain.user.User;
  */
 class Api {
 
-	private static final int MIN_PASSWORD_LENGTH = 4;
-
-	private static final int MAX_USERNAME_LENGTH = 50;
-
-	private static final int MAX_NAME_LENGTH = 100;
-
 	private interface Action {
 		Object run(Map<String, String> params, Session session) throws AppException, ApiException;
 	}
@@ -112,7 +106,10 @@ class Api {
 			checkOutRoomControl.confirmPayment(required(p, "number"));
 			return null;
 		});
-		add("POST /api/desk/checkout", User.ROLE_STAFF, this::staffCheckOut);
+		add("POST /api/desk/checkout", User.ROLE_STAFF, (p, s) -> {
+			checkOutRoomControl.checkOutReservation(required(p, "number"));
+			return null;
+		});
 	}
 
 	private void add(String methodAndPath, String role, Action action) {
@@ -151,21 +148,8 @@ class Api {
 
 	private Object register(Map<String, String> params, Session session) throws AppException,
 			ApiException {
-		String username = required(params, "username").trim();
-		String name = required(params, "name").trim();
-		String password = required(params, "password");
-		if (username.length() == 0 || username.length() > MAX_USERNAME_LENGTH) {
-			throw new ApiException(400, "Enter a username of up to " + MAX_USERNAME_LENGTH
-					+ " characters");
-		}
-		if (name.length() > MAX_NAME_LENGTH) {
-			throw new ApiException(400, "Enter a name of up to " + MAX_NAME_LENGTH + " characters");
-		}
-		if (password.length() < MIN_PASSWORD_LENGTH) {
-			throw new ApiException(400, "Use a password of at least " + MIN_PASSWORD_LENGTH
-					+ " characters");
-		}
-		session.user = loginControl.registerCustomer(username, password, name);
+		session.user = loginControl.registerCustomer(required(params, "username").trim(),
+				required(params, "password"), required(params, "name").trim());
 		return describe(session.user);
 	}
 
@@ -197,35 +181,6 @@ class Api {
 			result.add(guest);
 		}
 		return result;
-	}
-
-	/**
-	 * Check-out works by room, and a room can briefly hold two checked-in stays (back-to-back
-	 * guests), so this makes sure the stay on the staff's screen is the one that gets closed.
-	 */
-	private Object staffCheckOut(Map<String, String> params, Session session) throws AppException,
-			ApiException {
-		String number = required(params, "number");
-		List<Reservation> staying = checkOutRoomControl.getCheckedInReservations();
-		for (Reservation reservation : staying) {
-			if (reservation.getReservationNumber().equals(number)) {
-				String room = reservation.getRoomNumber();
-				for (Reservation other : staying) {
-					if (other.getRoomNumber().equals(room)
-							&& other.getCheckInDate().before(reservation.getCheckInDate())) {
-						throw new ApiException(409, "Check out the earlier guest in room " + room
-								+ " first");
-					}
-				}
-				Payment payment = checkOutRoomControl.getPayment(number);
-				if (payment == null || !payment.isPaid()) {
-					throw new ApiException(409, "Confirm the payment before checking out");
-				}
-				checkOutRoomControl.checkOut(room);
-				return null;
-			}
-		}
-		throw new ApiException(409, "This guest is not checked in");
 	}
 
 	// -------------------------------------------------------------- parameters

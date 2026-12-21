@@ -20,6 +20,12 @@ public class UserException extends Exception {
 
 	public static final int CODE_DB_CLOSE_ERROR = 5;
 
+	public static final int CODE_INVALID_USERNAME = 6;
+
+	public static final int CODE_INVALID_NAME = 7;
+
+	public static final int CODE_INVALID_PASSWORD = 8;
+
 	private static final String MESSAGE_LOGIN_FAILED = "Incorrect username or password";
 
 	private static final String MESSAGE_USERNAME_TAKEN = "Username is already taken";
@@ -29,6 +35,15 @@ public class UserException extends Exception {
 	private static final String MESSAGE_DB_CONNECT_ERROR = "DB connection error";
 
 	private static final String MESSAGE_DB_CLOSE_ERROR = "DB close error";
+
+	private static final String MESSAGE_INVALID_USERNAME = "Enter a username of up to "
+			+ UserManager.MAX_USERNAME_LENGTH + " characters";
+
+	private static final String MESSAGE_INVALID_NAME = "Enter a name of up to "
+			+ UserManager.MAX_NAME_LENGTH + " characters";
+
+	private static final String MESSAGE_INVALID_PASSWORD = "Use a password of at least "
+			+ UserManager.MIN_PASSWORD_LENGTH + " characters";
 
 	private int code;
 
@@ -58,6 +73,12 @@ public class UserException extends Exception {
 				return MESSAGE_DB_CONNECT_ERROR;
 			case CODE_DB_CLOSE_ERROR:
 				return MESSAGE_DB_CLOSE_ERROR;
+			case CODE_INVALID_USERNAME:
+				return MESSAGE_INVALID_USERNAME;
+			case CODE_INVALID_NAME:
+				return MESSAGE_INVALID_NAME;
+			case CODE_INVALID_PASSWORD:
+				return MESSAGE_INVALID_PASSWORD;
 			default:
 				return "";
 		}

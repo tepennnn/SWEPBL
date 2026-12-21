@@ -4,6 +4,8 @@
 package app.checkout;
 
 import app.AppException;
+import domain.payment.Payment;
+import domain.reservation.Reservation;
 
 /**
  * Form class for Check-out Customer
@@ -18,6 +20,21 @@ public class CheckOutRoomForm {
 	}
 
 	private String roomNumber;
+
+	/**
+	 * The stay in the room, to show before checking out
+	 */
+	public Reservation getStay() throws AppException {
+		return getCheckOutRoomControl().getStay(roomNumber);
+	}
+
+	public Payment getPayment(Reservation stay) throws AppException {
+		return getCheckOutRoomControl().getPayment(stay.getReservationNumber());
+	}
+
+	public void confirmPayment(Reservation stay) throws AppException {
+		getCheckOutRoomControl().confirmPayment(stay.getReservationNumber());
+	}
 
 	public void checkOut() throws AppException {
 		CheckOutRoomControl checkOutRoomControl = getCheckOutRoomControl();

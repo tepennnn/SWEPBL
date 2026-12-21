@@ -22,13 +22,11 @@ import domain.reservation.ReservationStatus;
 public class CheckOutRoomControl {
 
 	/**
-	 * Checks out the guest staying in the room, taking the payment first if staff has not
-	 * confirmed it yet.
+	 * Staff checks out the guest staying in the room. The payment must be confirmed first.
 	 */
 	public void checkOut(String roomNumber) throws AppException {
 		try {
-			Reservation reservation = getReservationManager().getCheckedInReservation(roomNumber);
-			payAndCheckOut(reservation);
+			staffCheckOut(getReservationManager().getCheckedInReservation(roomNumber));
 		}
 		catch (ReservationException e) {
 			throw wrap("Failed to check-out", e, e.getDetailMessages());
@@ -39,13 +37,11 @@ public class CheckOutRoomControl {
 	}
 
 	/**
-	 * The customer pays (payment always succeeds) and checks out of their own reservation.
+	 * Same as checkOut, for staff who picked the reservation instead of entering a room
 	 */
-	public void customerCheckOut(String reservationNumber, String customerId) throws AppException {
+	public void checkOutReservation(String reservationNumber) throws AppException {
 		try {
-			Reservation reservation = getReservationManager().getCustomerReservation(
-					reservationNumber, customerId);
-			payAndCheckOut(reservation);
+			staffCheckOut(getReservationManager().getReservation(reservationNumber));
 		}
 		catch (ReservationException e) {
 			throw wrap("Failed to check-out", e, e.getDetailMessages());
@@ -55,20 +51,51 @@ public class CheckOutRoomControl {
 		}
 	}
 
-	private void payAndCheckOut(Reservation reservation) throws ReservationException,
+	private void staffCheckOut(Reservation reservation) throws ReservationException,
 			PaymentException {
 		ReservationManager reservationManager = getReservationManager();
 		reservationManager.requireStatusChange(reservation, ReservationStatus.CHECKED_OUT);
-
-		//Consume payment
-		PaymentManager paymentManager = getPaymentManager();
-		String reservationNumber = reservation.getReservationNumber();
-		Payment payment = paymentManager.getPayment(reservationNumber);
-		if (payment == null || !payment.isPaid()) {
-			paymentManager.confirmPayment(reservationNumber);
-		}
-
+		getPaymentManager().requirePaid(reservation.getReservationNumber());
 		reservationManager.changeStatus(reservation, ReservationStatus.CHECKED_OUT);
+	}
+
+	/**
+	 * The customer pays (payment always succeeds) and checks out of their own reservation.
+	 */
+	public void customerCheckOut(String reservationNumber, String customerId) throws AppException {
+		try {
+			ReservationManager reservationManager = getReservationManager();
+			Reservation reservation = reservationManager.getCustomerReservation(
+					reservationNumber, customerId);
+			reservationManager.requireStatusChange(reservation, ReservationStatus.CHECKED_OUT);
+
+			//Consume payment, unless staff has confirmed it already
+			PaymentManager paymentManager = getPaymentManager();
+			Payment payment = paymentManager.getPayment(reservationNumber);
+			if (payment == null || !payment.isPaid()) {
+				paymentManager.confirmPayment(reservationNumber);
+			}
+
+			reservationManager.changeStatus(reservation, ReservationStatus.CHECKED_OUT);
+		}
+		catch (ReservationException e) {
+			throw wrap("Failed to check-out", e, e.getDetailMessages());
+		}
+		catch (PaymentException e) {
+			throw wrap("Failed to check-out", e, e.getDetailMessages());
+		}
+	}
+
+	/**
+	 * The stay that checkOut(roomNumber) would end
+	 */
+	public Reservation getStay(String roomNumber) throws AppException {
+		try {
+			return getReservationManager().getCheckedInReservation(roomNumber);
+		}
+		catch (ReservationException e) {
+			throw wrap("Failed to check-out", e, e.getDetailMessages());
+		}
 	}
 
 	/**
