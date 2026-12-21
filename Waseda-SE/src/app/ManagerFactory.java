@@ -6,6 +6,7 @@ package app;
 import domain.payment.PaymentManager;
 import domain.reservation.ReservationManager;
 import domain.room.RoomManager;
+import domain.user.UserManager;
 
 /**
  * Factory class for generating instance of any Manager class
@@ -24,6 +25,8 @@ public class ManagerFactory {
 
 	private PaymentManager paymentManager = new PaymentManager();
 
+	private UserManager userManager = new UserManager();
+
 	public static ManagerFactory getInstance() {
 		return instance;
 	}
@@ -40,4 +43,8 @@ public class ManagerFactory {
 		return paymentManager;
 	}
 
+
+	public UserManager getUserManager() {
+		return userManager;
+	}
 }

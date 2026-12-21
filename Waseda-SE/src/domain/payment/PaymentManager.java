@@ -74,6 +74,10 @@ public class PaymentManager {
 		paymentDao.updatePayment(payment);
 	}
 
+	public Payment getPayment(Date stayingDate, String roomNumber) throws PaymentException {
+		return getPaymentDao().getPayment(stayingDate, roomNumber);
+	}
+
 	private PaymentDao getPaymentDao() {
 		return DaoFactory.getInstance().getPaymentDao();
 	}

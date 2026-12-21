@@ -4,6 +4,7 @@
 package app.checkin;
 
 import java.util.Date;
+import java.util.List;
 
 import app.AppException;
 import app.ManagerFactory;
@@ -16,7 +17,7 @@ import domain.room.RoomException;
 
 /**
  * Control class for Check-in Customer
- * 
+ *
  */
 public class CheckInRoomControl {
 
@@ -37,24 +38,49 @@ public class CheckInRoomControl {
 			return roomNumber;
 		}
 		catch (ReservationException e) {
-			AppException exception = new AppException("Failed to check-in", e);
-			exception.getDetailMessages().add(e.getMessage());
-			exception.getDetailMessages().addAll(e.getDetailMessages());
-			throw exception;
-
+			throw wrap("Failed to check-in", e, e.getDetailMessages());
 		}
 		catch (RoomException e) {
-			AppException exception = new AppException("Failed to check-in", e);
-			exception.getDetailMessages().add(e.getMessage());
-			exception.getDetailMessages().addAll(e.getDetailMessages());
-			throw exception;
+			throw wrap("Failed to check-in", e, e.getDetailMessages());
 		}
 		catch (PaymentException e) {
-			AppException exception = new AppException("Failed to check-in", e);
-			exception.getDetailMessages().add(e.getMessage());
-			exception.getDetailMessages().addAll(e.getDetailMessages());
-			throw exception;
+			throw wrap("Failed to check-in", e, e.getDetailMessages());
 		}
+	}
+
+	/**
+	 * Reservations that have not been checked in, cancelled or denied yet
+	 */
+	public List getPendingReservations() throws AppException {
+		try {
+			return getReservationManager().getPendingReservations();
+		}
+		catch (ReservationException e) {
+			throw wrap("Failed to load reservations", e, e.getDetailMessages());
+		}
+	}
+
+	/**
+	 * Staff refuses check-in: the reservation is cancelled and the night is freed up again
+	 */
+	public void denyCheckIn(String reservationNumber) throws AppException {
+		try {
+			Date stayingDate = getReservationManager().cancelReservation(reservationNumber, null);
+			getRoomManager().updateRoomAvailableQty(stayingDate, 1);
+		}
+		catch (ReservationException e) {
+			throw wrap("Failed to deny check-in", e, e.getDetailMessages());
+		}
+		catch (RoomException e) {
+			throw wrap("Failed to deny check-in", e, e.getDetailMessages());
+		}
+	}
+
+	private AppException wrap(String message, Exception cause, List details) {
+		AppException exception = new AppException(message, cause);
+		exception.getDetailMessages().add(cause.getMessage());
+		exception.getDetailMessages().addAll(details);
+		return exception;
 	}
 
 	private ReservationManager getReservationManager() {

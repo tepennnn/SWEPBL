@@ -85,6 +85,8 @@ public class PaymentSqlDao implements PaymentDao {
 			sql.append(payment.getStatus());
 			sql.append("' WHERE roomnumber='");
 			sql.append(payment.getRoomNumber());
+			sql.append("' AND stayingdate='");
+			sql.append(DateUtil.convertToString(payment.getStayingDate()));
 			sql.append("';");
 
 			resultSet = statement.executeQuery(sql.toString());

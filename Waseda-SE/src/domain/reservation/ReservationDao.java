@@ -3,6 +3,8 @@
  */
 package domain.reservation;
 
+import java.util.List;
+
 /**
  * Interface for accessing to Reservation Data Object<br>
  * 
@@ -15,4 +17,8 @@ public interface ReservationDao {
 	public abstract void updateReservation(Reservation reservation) throws ReservationException;
 
 	public abstract void createReservation(Reservation reservation) throws ReservationException;
+
+	public abstract List getReservationsByCustomer(String customerId) throws ReservationException;
+
+	public abstract List getReservationsByStatus(String status) throws ReservationException;
 }

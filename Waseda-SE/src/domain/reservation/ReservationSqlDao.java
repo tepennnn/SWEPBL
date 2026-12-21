@@ -5,15 +5,17 @@ package domain.reservation;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import util.DateUtil;
 
 /**
  * DB SQL implementation of Reservation Data Object interface<br>
- * 
+ *
  */
 public class ReservationSqlDao implements ReservationDao {
 
@@ -27,63 +29,50 @@ public class ReservationSqlDao implements ReservationDao {
 
 	private static final String TABLE_NAME = "RESERVATION";
 
+	private static final String COLUMNS = "reservationnumber, stayingdate, status, customerid";
+
 	/**
 	 * @see domain.reservation.ReservationDao#getReservation(java.lang.String)
 	 */
 	public Reservation getReservation(String reservationNumber) throws ReservationException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
-		Connection connection = null;
-		Reservation reservation = null;
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("SELECT reservationnumber, stayingdate, status FROM ");
-			sql.append(TABLE_NAME);
-			sql.append(" WHERE RESERVATIONNUMBER= '");
-			sql.append(reservationNumber);
-			sql.append("';");
-			resultSet = statement.executeQuery(sql.toString());
-			if (resultSet.next() == true) {
-				reservation = new Reservation();
-				reservation.setReservationNumber(reservationNumber);
-				reservation.setStatus(resultSet.getString("status"));
-				reservation.setStayingDate(DateUtil.convertToDate(resultSet
-						.getString("stayingDate")));
-			}
-		}
-		catch (SQLException e) {
-			ReservationException exception = new ReservationException(
-					ReservationException.CODE_DB_EXEC_QUERY_ERROR, e);
-			exception.getDetailMessages().add("getReservation()");
-			throw exception;
-		}
-		finally {
-			close(resultSet, statement, connection);
-		}
-		return reservation;
+		List result = query("SELECT " + COLUMNS + " FROM " + TABLE_NAME
+				+ " WHERE reservationnumber = ?", reservationNumber, "getReservation()");
+		return result.isEmpty() ? null : (Reservation) result.get(0);
 	}
 
 	/**
+	 * @see domain.reservation.ReservationDao#getReservationsByCustomer(java.lang.String)
+	 */
+	public List getReservationsByCustomer(String customerId) throws ReservationException {
+		return query("SELECT " + COLUMNS + " FROM " + TABLE_NAME
+				+ " WHERE customerid = ? ORDER BY stayingdate", customerId,
+				"getReservationsByCustomer()");
+	}
+
+	/**
+	 * @see domain.reservation.ReservationDao#getReservationsByStatus(java.lang.String)
+	 */
+	public List getReservationsByStatus(String status) throws ReservationException {
+		return query("SELECT " + COLUMNS + " FROM " + TABLE_NAME
+				+ " WHERE status = ? ORDER BY stayingdate", status, "getReservationsByStatus()");
+	}
+
+	/**
+	 * Updates status and staying date (the staying date changes when a customer edits a booking).
+	 *
 	 * @see domain.reservation.ReservationDao#updateReservation(domain.reservation.Reservation)
 	 */
 	public void updateReservation(Reservation reservation) throws ReservationException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
 		Connection connection = null;
+		PreparedStatement statement = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("UPDATE ");
-			sql.append(TABLE_NAME);
-			sql.append(" set status = '");
-			sql.append(reservation.getStatus());
-			sql.append("' where reservationNumber='");
-			sql.append(reservation.getReservationNumber());
-			sql.append("';");
-			resultSet = statement.executeQuery(sql.toString());
+			statement = connection.prepareStatement("UPDATE " + TABLE_NAME
+					+ " SET status = ?, stayingdate = ? WHERE reservationnumber = ?");
+			statement.setString(1, reservation.getStatus());
+			statement.setString(2, DateUtil.convertToString(reservation.getStayingDate()));
+			statement.setString(3, reservation.getReservationNumber());
+			statement.executeUpdate();
 		}
 		catch (SQLException e) {
 			ReservationException exception = new ReservationException(
@@ -92,7 +81,7 @@ public class ReservationSqlDao implements ReservationDao {
 			throw exception;
 		}
 		finally {
-			close(resultSet, statement, connection);
+			close(null, statement, connection);
 		}
 	}
 
@@ -100,24 +89,17 @@ public class ReservationSqlDao implements ReservationDao {
 	 * @see domain.reservation.ReservationDao#createReservation(domain.reservation.Reservation)
 	 */
 	public void createReservation(Reservation reservation) throws ReservationException {
-		StringBuffer sql = new StringBuffer();
-		Statement statement = null;
-		ResultSet resultSet = null;
 		Connection connection = null;
+		PreparedStatement statement = null;
 		try {
 			connection = getConnection();
-			statement = connection.createStatement();
-			sql.append("INSERT INTO ");
-			sql.append(TABLE_NAME);
-			sql.append(" (reservationNumber, stayingDate, status) ");
-			sql.append("values ('");
-			sql.append(reservation.getReservationNumber());
-			sql.append("', '");
-			sql.append(DateUtil.convertToString(reservation.getStayingDate()));
-			sql.append("', '");
-			sql.append(reservation.getStatus());
-			sql.append("');");
-			resultSet = statement.executeQuery(sql.toString());
+			statement = connection.prepareStatement("INSERT INTO " + TABLE_NAME + " (" + COLUMNS
+					+ ") VALUES (?, ?, ?, ?)");
+			statement.setString(1, reservation.getReservationNumber());
+			statement.setString(2, DateUtil.convertToString(reservation.getStayingDate()));
+			statement.setString(3, reservation.getStatus());
+			statement.setString(4, reservation.getCustomerId());
+			statement.executeUpdate();
 		}
 		catch (SQLException e) {
 			ReservationException exception = new ReservationException(
@@ -126,8 +108,39 @@ public class ReservationSqlDao implements ReservationDao {
 			throw exception;
 		}
 		finally {
+			close(null, statement, connection);
+		}
+	}
+
+	private List query(String sql, String parameter, String caller) throws ReservationException {
+		Connection connection = null;
+		PreparedStatement statement = null;
+		ResultSet resultSet = null;
+		List reservations = new ArrayList();
+		try {
+			connection = getConnection();
+			statement = connection.prepareStatement(sql);
+			statement.setString(1, parameter);
+			resultSet = statement.executeQuery();
+			while (resultSet.next()) {
+				Reservation reservation = new Reservation();
+				reservation.setReservationNumber(resultSet.getString("reservationnumber"));
+				reservation.setStayingDate(DateUtil.convertToDate(resultSet.getString("stayingdate")));
+				reservation.setStatus(resultSet.getString("status"));
+				reservation.setCustomerId(resultSet.getString("customerid"));
+				reservations.add(reservation);
+			}
+		}
+		catch (SQLException e) {
+			ReservationException exception = new ReservationException(
+					ReservationException.CODE_DB_EXEC_QUERY_ERROR, e);
+			exception.getDetailMessages().add(caller);
+			throw exception;
+		}
+		finally {
 			close(resultSet, statement, connection);
 		}
+		return reservations;
 	}
 
 	private Connection getConnection() throws ReservationException {
@@ -142,7 +155,7 @@ public class ReservationSqlDao implements ReservationDao {
 		return connection;
 	}
 
-	private void close(ResultSet resultSet, Statement statement, Connection connection)
+	private void close(ResultSet resultSet, PreparedStatement statement, Connection connection)
 			throws ReservationException {
 		try {
 			if (resultSet != null) {

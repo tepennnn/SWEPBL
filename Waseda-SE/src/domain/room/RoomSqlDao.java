@@ -130,6 +130,40 @@ public class RoomSqlDao implements RoomDao {
 	}
 
 	/**
+	 * @see domain.room.RoomDao#getOccupiedRooms()
+	 */
+	public List getOccupiedRooms() throws RoomException {
+		StringBuffer sql = new StringBuffer();
+		Statement statement = null;
+		ResultSet resultSet = null;
+		Connection connection = null;
+		List occupiedRoomList = new ArrayList();
+		try {
+			connection = getConnection();
+			statement = connection.createStatement();
+			sql.append("SELECT roomnumber, stayingdate FROM ");
+			sql.append(TABLE_NAME);
+			sql.append(" WHERE stayingdate<>'' ORDER BY roomnumber;");
+			resultSet = statement.executeQuery(sql.toString());
+			while (resultSet.next()) {
+				Room room = new Room();
+				room.setRoomNumber(resultSet.getString("roomnumber"));
+				room.setStayingDate(DateUtil.convertToDate(resultSet.getString("stayingdate")));
+				occupiedRoomList.add(room);
+			}
+		}
+		catch (SQLException e) {
+			RoomException exception = new RoomException(RoomException.CODE_DB_EXEC_QUERY_ERROR, e);
+			exception.getDetailMessages().add("getOccupiedRooms()");
+			throw exception;
+		}
+		finally {
+			close(resultSet, statement, connection);
+		}
+		return occupiedRoomList;
+	}
+
+	/**
 	 * @see domain.room.RoomDao#updateRoom(domain.room.Room)
 	 */
 	public void updateRoom(Room room) throws RoomException {

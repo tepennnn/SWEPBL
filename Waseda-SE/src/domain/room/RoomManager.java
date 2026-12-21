@@ -109,6 +109,17 @@ public class RoomManager {
 		return stayingDate;
 	}
 
+	public Room getRoom(String roomNumber) throws RoomException {
+		return getRoomDao().getRoom(roomNumber);
+	}
+
+	/**
+	 * Rooms that currently have a checked-in customer
+	 */
+	public List getOccupiedRooms() throws RoomException {
+		return getRoomDao().getOccupiedRooms();
+	}
+
 	private AvailableQtyDao getAvailableQtyDao() {
 		return DaoFactory.getInstance().getAvailableQtyDao();
 	}

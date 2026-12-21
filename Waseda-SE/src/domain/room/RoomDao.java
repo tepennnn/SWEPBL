@@ -15,6 +15,8 @@ public interface RoomDao {
 
 	public List getEmptyRooms() throws RoomException;
 
+	public List getOccupiedRooms() throws RoomException;
+
 	public Room getRoom(String roomNumber) throws RoomException;
 
 	public void updateRoom(Room room) throws RoomException;

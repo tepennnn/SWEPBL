@@ -15,11 +15,17 @@ public class Reservation {
 
 	public static final String RESERVATION_STATUS_CONSUME = "consume";
 
+	/** Cancelled by the customer or denied by staff at check-in */
+	public static final String RESERVATION_STATUS_CANCEL = "cancel";
+
 	private String reservationNumber;
 
 	private Date stayingDate;
 
 	private String status;
+
+	/** Username of the customer who made the reservation (null for CUI reservations) */
+	private String customerId;
 
 	public String getReservationNumber() {
 		return reservationNumber;
@@ -43,5 +49,13 @@ public class Reservation {
 
 	public void setStatus(String status) {
 		this.status = status;
+	}
+
+	public String getCustomerId() {
+		return customerId;
+	}
+
+	public void setCustomerId(String customerId) {
+		this.customerId = customerId;
 	}
 }
