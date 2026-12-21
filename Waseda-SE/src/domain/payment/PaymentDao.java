@@ -3,15 +3,13 @@
  */
 package domain.payment;
 
-import java.util.Date;
-
 /**
  * Interface for accessing to Payment Data Object<br>
- * 
+ *
  */
 public interface PaymentDao {
 
-	public abstract Payment getPayment(Date stayingDate, String roomNumber) throws PaymentException;
+	public abstract Payment getPayment(String reservationNumber) throws PaymentException;
 
 	public abstract void updatePayment(Payment payment) throws PaymentException;
 

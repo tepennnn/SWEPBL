@@ -3,75 +3,87 @@
  */
 package domain.payment;
 
-import java.util.Date;
-
-import util.DateUtil;
 import domain.DaoFactory;
 
 /**
  * Manager for payments<br>
- * 
+ *
  */
 public class PaymentManager {
 
-	/**
-	 * Fee per one night<br>
-	 */
-	private static final int RATE_PER_DAY = 8000;
-
-	public void createPayment(Date stayingDate, String roomNumber) throws PaymentException,
-			NullPointerException {
-		if (stayingDate == null) {
-			throw new NullPointerException("stayingDate");
-		}
-		if (roomNumber == null) {
-			throw new NullPointerException("roomNumber");
-		}
-
+	public void createPayment(String reservationNumber, int amount) throws PaymentException {
 		Payment payment = new Payment();
-		payment.setStayingDate(stayingDate);
-		payment.setRoomNumber(roomNumber);
-		payment.setAmount(getRatePerDay(roomNumber));
-		payment.setStatus(Payment.PAYMENT_STATUS_CREATE);
-
-		PaymentDao paymentDao = getPaymentDao();
-		paymentDao.createPayment(payment);
+		payment.setReservationNumber(reservationNumber);
+		payment.setAmount(amount);
+		payment.setStatus(Payment.STATUS_UNPAID);
+		payment.setMethod(PaymentMethod.DEFAULT);
+		getPaymentDao().createPayment(payment);
 	}
 
-	private int getRatePerDay(String roomNumber) {
-		return RATE_PER_DAY;
+	/**
+	 * Marks the payment of the reservation as paid (unpaid -> paid only)
+	 */
+	public void confirmPayment(String reservationNumber) throws PaymentException {
+		Payment payment = getUnpaidPayment(reservationNumber);
+		payment.setStatus(Payment.STATUS_PAID);
+		getPaymentDao().updatePayment(payment);
 	}
 
-	public void consumePayment(Date stayingDate, String roomNumber) throws PaymentException,
-			NullPointerException {
-		if (stayingDate == null) {
-			throw new NullPointerException("stayingDate");
-		}
-		if (roomNumber == null) {
-			throw new NullPointerException("roomNumber");
-		}
+	/**
+	 * The guest wants to pay another way; possible until the payment is confirmed
+	 */
+	public void changeMethod(String reservationNumber, PaymentMethod method)
+			throws PaymentException {
+		Payment payment = getUnpaidPayment(reservationNumber);
+		payment.setMethod(method);
+		getPaymentDao().updatePayment(payment);
+	}
 
-		PaymentDao paymentDao = getPaymentDao();
-		Payment payment = paymentDao.getPayment(stayingDate, roomNumber);
-		//If corresponding payment does not exist
+	/**
+	 * The customer pays without the front desk
+	 */
+	public void payOnline(String reservationNumber, PaymentMethod method) throws PaymentException {
+		if (!method.isOnline()) {
+			throw exception(PaymentException.CODE_METHOD_NOT_ONLINE, reservationNumber);
+		}
+		Payment payment = getUnpaidPayment(reservationNumber);
+		payment.setMethod(method);
+		payment.setStatus(Payment.STATUS_PAID);
+		getPaymentDao().updatePayment(payment);
+	}
+
+	private Payment getUnpaidPayment(String reservationNumber) throws PaymentException {
+		Payment payment = getPayment(reservationNumber);
 		if (payment == null) {
-			PaymentException exception = new PaymentException(
-					PaymentException.CODE_PAYMENT_NOT_FOUND);
-			exception.getDetailMessages().add("staying_date[" + DateUtil.convertToString(stayingDate) + "]");
-			exception.getDetailMessages().add("room_number[" + roomNumber + "]");
-			throw exception;
+			throw exception(PaymentException.CODE_PAYMENT_NOT_FOUND, reservationNumber);
 		}
-		//If payment has been consumed already
-		if (payment.getStatus().equals(Payment.PAYMENT_STATUS_CONSUME)) {
-			PaymentException exception = new PaymentException(
-					PaymentException.CODE_PAYMENT_ALREADY_CONSUMED);
-			exception.getDetailMessages().add("staying_date[" + DateUtil.convertToString(stayingDate) + "]");
-			exception.getDetailMessages().add("room_number[" + roomNumber + "]");
-			throw exception;
+		if (payment.isPaid()) {
+			throw exception(PaymentException.CODE_PAYMENT_ALREADY_PAID, reservationNumber);
 		}
-		
-		payment.setStatus(Payment.PAYMENT_STATUS_CONSUME);
-		paymentDao.updatePayment(payment);
+		return payment;
+	}
+
+	/**
+	 * Throws unless the payment of the reservation has been confirmed
+	 */
+	public void requirePaid(String reservationNumber) throws PaymentException {
+		Payment payment = getPayment(reservationNumber);
+		if (payment == null || !payment.isPaid()) {
+			throw exception(PaymentException.CODE_PAYMENT_NOT_CONFIRMED, reservationNumber);
+		}
+	}
+
+	/**
+	 * Payment of the reservation, or null before check-in
+	 */
+	public Payment getPayment(String reservationNumber) throws PaymentException {
+		return getPaymentDao().getPayment(reservationNumber);
+	}
+
+	private static PaymentException exception(int code, String reservationNumber) {
+		PaymentException exception = new PaymentException(code);
+		exception.getDetailMessages().add("reservation_number[" + reservationNumber + "]");
+		return exception;
 	}
 
 	private PaymentDao getPaymentDao() {

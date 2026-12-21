@@ -3,59 +3,39 @@
  */
 package domain.payment;
 
-import java.util.Date;
-
 /**
- * Payment entity<br>
- * 
+ * Payment entity: the bill for one reservation, created at check-in<br>
+ *
  */
 public class Payment {
 
-	public static final String PAYMENT_STATUS_CREATE = "create";
+	public static final String STATUS_UNPAID = "unpaid";
 
-	public static final String PAYMENT_STATUS_CONSUME = "consume";
+	public static final String STATUS_PAID = "paid";
 
-	private Date stayingDate;
-
-	private String roomNumber;
+	private String reservationNumber;
 
 	/**
-	 * Fee
+	 * Fee in yen for the whole stay
 	 */
 	private int amount;
 
 	private String status;
 
-	public Date getStayingDate() {
-		return stayingDate;
+	private PaymentMethod method;
+
+	public String getReservationNumber() {
+		return reservationNumber;
 	}
 
-	public void setStayingDate(Date stayingDate) {
-		this.stayingDate = stayingDate;
+	public void setReservationNumber(String reservationNumber) {
+		this.reservationNumber = reservationNumber;
 	}
 
-	public String getRoomNumber() {
-		return roomNumber;
-	}
-
-	public void setRoomNumber(String roomNumber) {
-		this.roomNumber = roomNumber;
-	}
-
-	/**
-	 * Return fee
-	 * 
-	 * @return fee
-	 */
 	public int getAmount() {
 		return amount;
 	}
 
-	/**
-	 * Set fee
-	 * 
-	 * @param fee
-	 */
 	public void setAmount(int amount) {
 		this.amount = amount;
 	}
@@ -66,5 +46,17 @@ public class Payment {
 
 	public void setStatus(String status) {
 		this.status = status;
+	}
+
+	public PaymentMethod getMethod() {
+		return method;
+	}
+
+	public void setMethod(PaymentMethod method) {
+		this.method = method;
+	}
+
+	public boolean isPaid() {
+		return STATUS_PAID.equals(status);
 	}
 }

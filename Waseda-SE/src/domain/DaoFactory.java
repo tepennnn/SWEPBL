@@ -7,14 +7,14 @@ import domain.payment.PaymentDao;
 import domain.payment.PaymentSqlDao;
 import domain.reservation.ReservationDao;
 import domain.reservation.ReservationSqlDao;
-import domain.room.AvailableQtyDao;
-import domain.room.AvailableQtySqlDao;
 import domain.room.RoomDao;
 import domain.room.RoomSqlDao;
+import domain.user.UserDao;
+import domain.user.UserSqlDao;
 
 /**
  * Factory class for generating instance of any Data Object class
- * 
+ *
  */
 public class DaoFactory {
 
@@ -24,9 +24,9 @@ public class DaoFactory {
 
 	private RoomDao roomDao = new RoomSqlDao();
 
-	private AvailableQtyDao availableQtyDao = new AvailableQtySqlDao();
-
 	private PaymentDao paymentDao = new PaymentSqlDao();
+
+	private UserDao userDao = new UserSqlDao();
 
 	private DaoFactory() {
 	}
@@ -43,11 +43,11 @@ public class DaoFactory {
 		return roomDao;
 	}
 
-	public AvailableQtyDao getAvailableQtyDao() {
-		return availableQtyDao;
-	}
-
 	public PaymentDao getPaymentDao() {
 		return paymentDao;
+	}
+
+	public UserDao getUserDao() {
+		return userDao;
 	}
 }
